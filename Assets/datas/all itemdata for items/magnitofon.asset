@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7caeca4be95295342b9abe3eb103641f, type: 3}
+  m_Name: magnitofon
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: tape
+  displayName: tape
+  icon: {fileID: 6816861949829259294, guid: 0d2aad466f504e34687ba79f32adc9e4, type: 3}
+  worldSprite: {fileID: 6816861949829259294, guid: 0d2aad466f504e34687ba79f32adc9e4, type: 3}
+  overridePlayerSprites: {fileID: 0}
+  isBinoculars: 0
+  isCamera: 0
+  cameraId: 0
+  isTablet: 0
+  isCrowbar: 0
+  isBoard: 0
+  isBox: 0
+  boxSprite: {fileID: 0}
+  isCassette: 0
+  cassetteTape: {fileID: 0}
+  isTapeRecorder: 1
+  emptySprite: {fileID: 6816861949829259294, guid: 0d2aad466f504e34687ba79f32adc9e4, type: 3}
+  withCassetteSprite: {fileID: 6816861949829259294, guid: 0d2aad466f504e34687ba79f32adc9e4, type: 3}
+  playingSprite: {fileID: 6816861949829259294, guid: 0d2aad466f504e34687ba79f32adc9e4, type: 3}
+  worldScale: {x: 1, y: 1, z: 1}
+  customPrefab: {fileID: 3322444588584247554, guid: 1dec7610738bf8e48b70c279639d86d7, type: 3}

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fc7327fdb2e64140af4abcdc5ce1202, type: 3}
+  m_Name: 11
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueChain
+  chainId: 11
+  npcName: ???
+  npcPortrait: {fileID: 8867005568090924372, guid: d28bc37a5bedc9549a86ce461ec06cc4, type: 3}
+  playerPortrait: {fileID: -8151503532660715979, guid: 401b8dbe5a3e26e45928a925d5932169, type: 3}
+  stages:
+  - conversation: []
+    isLastDialogue: 0
+    canRepeat: 0
+    choices: []
+  finalConversation: []

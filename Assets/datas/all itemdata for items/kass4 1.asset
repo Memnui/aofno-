@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7caeca4be95295342b9abe3eb103641f, type: 3}
+  m_Name: kass4 1
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: kas4
+  displayName: cas. "???"
+  icon: {fileID: 7539565703220003069, guid: 1ca5ccae026307a409312c5e746c2328, type: 3}
+  worldSprite: {fileID: 7539565703220003069, guid: 1ca5ccae026307a409312c5e746c2328, type: 3}
+  hasDirectionalSprites: 1
+  spriteDown: {fileID: -1525654536562901658, guid: 6e3de21e8b37c044caf7e6a0c118e101, type: 3}
+  spriteDownLeft: {fileID: 7199705072138568028, guid: 83928519e96910642bc756aa5fa6938d, type: 3}
+  spriteLeft: {fileID: 1688583436801653072, guid: ea3de271b42d22444892525acf71422e, type: 3}
+  spriteUpLeft: {fileID: -1419381550283157397, guid: 0d5ce20e4e989b546a12305c07f8c1eb, type: 3}
+  spriteUp: {fileID: -2105994403704483558, guid: e593461ac2fc0564dbb41aa11f8bb15b, type: 3}
+  spriteUpRight: {fileID: 2033960975386372411, guid: 9790975feb6bc7a40b5e03be2dca751d, type: 3}
+  spriteRight: {fileID: 4343166116082227612, guid: efb87967f42b868469bad437fa70c5d7, type: 3}
+  spriteDownRight: {fileID: 720118652224413485, guid: 2e8035e6c5bbf6147871ce6cdeaa4b5c, type: 3}
+  overridePlayerSprites: {fileID: 0}
+  isBinoculars: 0
+  isCamera: 0
+  cameraId: 0
+  isTablet: 0
+  isCrowbar: 0
+  isBoard: 0
+  isBox: 0
+  isChair: 0
+  isFlashlight: 0
+  isTV: 0
+  isFood: 0
+  isMinimap: 0
+  minimapData: {fileID: 0}
+  broadcasts: []
+  boxSprite: {fileID: 0}
+  flashlightPrefab: {fileID: 0}
+  isCassette: 0
+  cassetteTape: {fileID: 8300000, guid: 5bc9296d0a1e41448a35e081d9235b82, type: 3}
+  isTapeRecorder: 0
+  emptySprite: {fileID: 0}
+  withCassetteSprite: {fileID: 0}
+  playingSprite: {fileID: 0}
+  eatDuration: 1
+  speedBoostMultiplier: 2
+  speedBoostDuration: 10
+  staminaRestoreAmount: 0
+  eatSound: {fileID: 0}
+  worldScale: {x: 1, y: 1, z: 1}
+  customPrefab: {fileID: 6765346838464382481, guid: 1469158a087a0c8418d0b7cf4d2fdca4, type: 3}

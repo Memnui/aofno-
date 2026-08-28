@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c7eaea4ff6b39d4d976306ec09efd82, type: 3}
+  m_Name: PlayerBox
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSprites
+  walkRight: {fileID: -6321707928010242320, guid: 41d3142be501f324f831132de6e8e571, type: 3}
+  walkLeft: {fileID: -9040802642244402186, guid: b81d18f5e7f936b4f9792baf95381f75, type: 3}
+  walkUp: {fileID: 3980130211666881866, guid: 596163463b46b794a8629f29ea6a342f, type: 3}
+  walkDown: {fileID: 4838350019652434924, guid: 457255c9a8f94e44b8996684335c07cf, type: 3}
+  walkUpRight: {fileID: -122240200492855351, guid: 505006cd2d4fe474d928e96edb6b981f, type: 3}
+  walkUpLeft: {fileID: -6498255509781495873, guid: e26a23588e91d8940826d6d5f72e51fc, type: 3}
+  walkDownRight: {fileID: -2891796280583885743, guid: 37e46ef78287ada47819daff668d5fd2, type: 3}
+  walkDownLeft: {fileID: -7636789552407931961, guid: cbb3525f6fc3e3c4d802dcd796716f05, type: 3}
+  runRight: {fileID: -6321707928010242320, guid: 41d3142be501f324f831132de6e8e571, type: 3}
+  runLeft: {fileID: -9040802642244402186, guid: b81d18f5e7f936b4f9792baf95381f75, type: 3}
+  runUp: {fileID: 3980130211666881866, guid: 596163463b46b794a8629f29ea6a342f, type: 3}
+  runDown: {fileID: 4838350019652434924, guid: 457255c9a8f94e44b8996684335c07cf, type: 3}
+  runUpRight: {fileID: -122240200492855351, guid: 505006cd2d4fe474d928e96edb6b981f, type: 3}
+  runUpLeft: {fileID: -6498255509781495873, guid: e26a23588e91d8940826d6d5f72e51fc, type: 3}
+  runDownRight: {fileID: -2891796280583885743, guid: 37e46ef78287ada47819daff668d5fd2, type: 3}
+  runDownLeft: {fileID: -7636789552407931961, guid: cbb3525f6fc3e3c4d802dcd796716f05, type: 3}

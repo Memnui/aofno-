@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d31eee72a446b804ea1696bb6e67659d, type: 3}
+  m_Name: 1
+  m_EditorClassIdentifier: Assembly-CSharp::MinimapData
+  floors:
+  - floorName: 1
+    mapSprite: {fileID: -2315780366749190649, guid: 12ad21d82e2b25945b42c8799a9310a7, type: 3}
+    worldMinX: -129.9144
+    worldMaxX: -105.7369
+    worldMinY: 1.104284
+    worldMaxY: 14.37852
+    floorIndex: 1
+  - floorName: 2
+    mapSprite: {fileID: -2315780366749190649, guid: 12ad21d82e2b25945b42c8799a9310a7, type: 3}
+    worldMinX: -155.0456
+    worldMaxX: -146.2106
+    worldMinY: -6.024164
+    worldMaxY: 11.89852
+    floorIndex: 2

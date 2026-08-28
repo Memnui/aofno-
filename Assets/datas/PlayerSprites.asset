@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c7eaea4ff6b39d4d976306ec09efd82, type: 3}
+  m_Name: PlayerSprites
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSprites
+  walkRight: {fileID: -4051775243478953174, guid: e67930fa1ce2fa34293d042560606d3f, type: 3}
+  walkLeft: {fileID: -3339920041963615713, guid: 4ba9f072c3fdef147a6a847040a6ad99, type: 3}
+  walkUp: {fileID: 158777831206505336, guid: b7ad159d7dcb5db4695028125172b85e, type: 3}
+  walkDown: {fileID: -7833240276873349136, guid: 7f31f872ab2902d408dedea1c1c69281, type: 3}
+  walkUpRight: {fileID: 989123813363763071, guid: 9e3d5431b47bbde4da1df876e1146445, type: 3}
+  walkUpLeft: {fileID: -1667026861839801225, guid: 90dedaf2e5245904eab0fcc60688fa4b, type: 3}
+  walkDownRight: {fileID: 3973187760570444981, guid: 0e1f1daae170c5a4fa4d5a710b7df315, type: 3}
+  walkDownLeft: {fileID: 6051461806625355020, guid: 9f5794fdc39c0b747b41c2c2f6b48578, type: 3}
+  runRight: {fileID: -4051775243478953174, guid: e67930fa1ce2fa34293d042560606d3f, type: 3}
+  runLeft: {fileID: -3339920041963615713, guid: 4ba9f072c3fdef147a6a847040a6ad99, type: 3}
+  runUp: {fileID: 158777831206505336, guid: b7ad159d7dcb5db4695028125172b85e, type: 3}
+  runDown: {fileID: -7833240276873349136, guid: 7f31f872ab2902d408dedea1c1c69281, type: 3}
+  runUpRight: {fileID: 989123813363763071, guid: 9e3d5431b47bbde4da1df876e1146445, type: 3}
+  runUpLeft: {fileID: -1667026861839801225, guid: 90dedaf2e5245904eab0fcc60688fa4b, type: 3}
+  runDownRight: {fileID: 3973187760570444981, guid: 0e1f1daae170c5a4fa4d5a710b7df315, type: 3}
+  runDownLeft: {fileID: 6051461806625355020, guid: 9f5794fdc39c0b747b41c2c2f6b48578, type: 3}
+  crouchRight: {fileID: 3828763048540557653, guid: 4c9c780c8cd824b4fab8bdd0ceb44fd1, type: 3}
+  crouchLeft: {fileID: 6361773269796331370, guid: 40a7f0d081d915441a726b37e9526831, type: 3}
+  crouchUp: {fileID: -584643465937671747, guid: d60548a2f7667fd45a79e5788d41f075, type: 3}
+  crouchDown: {fileID: -8243977762370544234, guid: e7e6ee12ebc777345820105450610e38, type: 3}
+  crouchUpRight: {fileID: -4771101169149834794, guid: cab65efd7451c264ba8184f894bad3e9, type: 3}
+  crouchUpLeft: {fileID: 6042183580182983195, guid: ff370e19228a28243a36cc9e59f6702d, type: 3}
+  crouchDownRight: {fileID: -538532436781765334, guid: 56c2479c87bc9d3428ae1edc7cd280b5, type: 3}
+  crouchDownLeft: {fileID: -8072922741491998987, guid: 39a1665f45b50a04cab4ce95470915f0, type: 3}

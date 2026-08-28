@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7caeca4be95295342b9abe3eb103641f, type: 3}
+  m_Name: chair
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: chair
+  displayName: chair
+  icon: {fileID: 6161311065652883340, guid: 4303e48c9836bd24a96ae6bdd41c6bb6, type: 3}
+  worldSprite: {fileID: 6161311065652883340, guid: 4303e48c9836bd24a96ae6bdd41c6bb6, type: 3}
+  overridePlayerSprites: {fileID: 0}
+  isBinoculars: 0
+  isCamera: 0
+  cameraId: 0
+  isTablet: 0
+  isCrowbar: 0
+  isBoard: 0
+  isBox: 0
+  isChair: 1
+  isFlashlight: 0
+  isTV: 0
+  isFood: 0
+  broadcasts: []
+  boxSprite: {fileID: 0}
+  flashlightPrefab: {fileID: 0}
+  isCassette: 0
+  cassetteTape: {fileID: 0}
+  isTapeRecorder: 0
+  emptySprite: {fileID: 0}
+  withCassetteSprite: {fileID: 0}
+  playingSprite: {fileID: 0}
+  eatDuration: 1
+  speedBoostMultiplier: 2
+  speedBoostDuration: 10
+  staminaRestoreAmount: 0
+  eatSound: {fileID: 0}
+  worldScale: {x: 1, y: 1, z: 1}
+  customPrefab: {fileID: 7267412177021094252, guid: 0fe535a3d288cfa4e9ce404cbb20317d, type: 3}

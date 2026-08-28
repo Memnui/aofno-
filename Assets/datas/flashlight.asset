@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7caeca4be95295342b9abe3eb103641f, type: 3}
+  m_Name: flashlight
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: 
+  displayName: flashlight
+  icon: {fileID: 7218952206434126667, guid: d4639c31af82bea48b856364fca445e8, type: 3}
+  worldSprite: {fileID: 7218952206434126667, guid: d4639c31af82bea48b856364fca445e8, type: 3}
+  overridePlayerSprites: {fileID: 0}
+  isBinoculars: 0
+  isCamera: 0
+  cameraId: 0
+  isTablet: 0
+  isCrowbar: 0
+  isBoard: 0
+  isBox: 0
+  isChair: 0
+  isFlashlight: 1
+  boxSprite: {fileID: 0}
+  flashlightPrefab: {fileID: 4240180580113218169, guid: fa420a3df2155bc4da260ffafb4655c4, type: 3}
+  isCassette: 0
+  cassetteTape: {fileID: 0}
+  isTapeRecorder: 0
+  emptySprite: {fileID: 0}
+  withCassetteSprite: {fileID: 0}
+  playingSprite: {fileID: 0}
+  worldScale: {x: 1, y: 1, z: 1}
+  customPrefab: {fileID: 4240180580113218169, guid: fa420a3df2155bc4da260ffafb4655c4, type: 3}

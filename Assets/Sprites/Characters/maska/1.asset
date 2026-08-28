@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8fc7327fdb2e64140af4abcdc5ce1202, type: 3}
+  m_Name: 1
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueChain
+  chainId: 
+  npcName: ???
+  npcPortrait: {fileID: -855298285791758126, guid: c261e497fa15b6e41b63c30b11199e98, type: 3}
+  playerPortrait: {fileID: -8151503532660715979, guid: 401b8dbe5a3e26e45928a925d5932169, type: 3}
+  stages:
+  - conversation:
+    - isNpc: 0
+      line: "\u0437\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439"
+    - isNpc: 1
+      line: "\u0437\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439\u0442\u0435"
+    - isNpc: 0
+      line: "\u0434\u0430\u0432\u043D\u043E \u0437\u0434\u0435\u0441\u044C \u043F\u0440\u043E\u0436\u0438\u0432\u0430\u0435\u0448\u044C?"
+    - isNpc: 1
+      line: "\u0431\u043E\u043B\u044C\u0448\u0435 \u0434\u0430, \u0447\u0435\u043C
+        \u043D\u0435\u0442"
+    - isNpc: 1
+      line: "\u043C\u044B \u0441 \u0440\u043E\u0434\u0438\u0442\u0435\u043B\u044F\u043C\u0438
+        \u043F\u0435\u0440\u0435\u0435\u0445\u0430\u043B\u0438 \u0438\u0437 \u0431\u043B\u0438\u0436\u043D\u0435\u0433\u043E
+        \u043F\u043E\u0441\u0451\u043B\u043A\u0430 \u0441\u044E\u0434\u0430 \u043A\u043E\u0433\u0434\u0430
+        \u043C\u043D\u0435 \u0431\u044B\u043B\u043E \u043B\u0435\u0442 11"
+    - isNpc: 0
+      line: "\u0447\u0442\u043E \u043F\u0440\u043E\u0438\u0437\u043E\u0448\u043B\u043E
+        \u0441 \u0442\u0435\u043C \u043F\u043E\u0441\u0451\u043B\u043A\u043E\u043C?"
+    - isNpc: 1
+      line: "\u0441\u0433\u043E\u0440\u0435\u043B"
+    - isNpc: 1
+      line: "\u043A\u0442\u043E-\u0442\u043E \u043F\u043E\u0434\u0436\u0451\u0433
+        \u0432\u0435\u0441\u044C \u043F\u043E\u0441\u0451\u043B\u043E\u043A"
+    - isNpc: 0
+      line: "\u0442\u044B \u0437\u043D\u0430\u0435\u0448\u044C \u043A\u0442\u043E
+        \u044D\u0442\u043E \u0431\u044B\u043B?"
+    - isNpc: 1
+      line: "\u044F \u0442\u043E\u0447\u043D\u043E \u043D\u0435 \u043F\u043E\u043C\u043D\u044E,
+        \u0434\u043E\u0432\u043E\u043B\u044C\u043D\u043E \u0434\u0430\u0432\u043D\u043E
+        \u0431\u044B\u043B\u043E"
+    - isNpc: 1
+      line: ...
+    - isNpc: 1
+      line: "\u0434\u0443\u043C\u0430\u044E \u044D\u0442\u043E \u0431\u044B\u043B\u0438
+        \u0432\u0430\u043D\u0434\u0430\u043B\u044B \u043C\u0435\u0441\u0442\u043D\u044B\u0435"
+    - isNpc: 1
+      line: "\u0437\u043D\u0430\u0435\u0442\u0435, \u044F \u0441\u0435\u0439\u0447\u0430\u0441
+        \u0434\u043E \u043C\u0430\u0433\u0430\u0437\u0438\u043D\u0430 \u0438 \u0432\u0435\u0440\u043D\u0443\u0441\u044C"
+    - isNpc: 1
+      line: "\u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442 30 \u0431\u0443\u0434\u0443
+        \u0437\u0434\u0435\u0441\u044C"
+    - isNpc: 1
+      line: "\u0435\u0441\u043B\u0438 \u0447\u0442\u043E, \u0442\u043E \u043F\u043E\u0434\u043E\u0436\u0434\u0438\u0442\u0435
+        \u043C\u0435\u043D\u044F \u0437\u0434\u0435\u0441\u044C"
+    isLastDialogue: 0
+    canRepeat: 0
+    choices:
+    - choiceText: "\u0445\u043E\u0440\u043E\u0448\u043E"
+      nextChain: {fileID: 0}
+      resultConversation: []
+    - choiceText: "\u0443 \u043C\u0435\u043D\u044F \u043D\u0435\u0442\u0443 \u0432\u0440\u0435\u043C\u0435\u043D\u0438"
+      nextChain: {fileID: 0}
+      resultConversation: []
+  finalConversation: []

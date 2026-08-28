@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7caeca4be95295342b9abe3eb103641f, type: 3}
+  m_Name: 5
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: box5
+  displayName: box
+  icon: {fileID: 8396201539488387975, guid: 4828dc962ff815a46a4617010aec95f2, type: 3}
+  worldSprite: {fileID: 8396201539488387975, guid: 4828dc962ff815a46a4617010aec95f2, type: 3}
+  overridePlayerSprites: {fileID: 11400000, guid: ced84b7f1f18af14d9abf263e56abdf1, type: 2}
+  isBinoculars: 0
+  isCamera: 0
+  cameraId: 0
+  isTablet: 0
+  isCrowbar: 0
+  isBoard: 0
+  isBox: 1
+  isChair: 0
+  isFlashlight: 0
+  isTV: 0
+  isFood: 0
+  broadcasts: []
+  boxSprite: {fileID: 6486451924716068959, guid: f871ebad71d695b4b972fc55060a321d, type: 3}
+  flashlightPrefab: {fileID: 0}
+  isCassette: 0
+  cassetteTape: {fileID: 0}
+  isTapeRecorder: 0
+  emptySprite: {fileID: 0}
+  withCassetteSprite: {fileID: 0}
+  playingSprite: {fileID: 0}
+  eatDuration: 1
+  speedBoostMultiplier: 2
+  speedBoostDuration: 10
+  staminaRestoreAmount: 0
+  eatSound: {fileID: 0}
+  worldScale: {x: 0.2184649, y: 0.2280771, z: 1}
+  customPrefab: {fileID: 1198269208528722247, guid: 24d2d43ba8d22764e861c3f85244a921, type: 3}

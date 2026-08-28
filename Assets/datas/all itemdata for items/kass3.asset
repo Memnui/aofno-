@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7caeca4be95295342b9abe3eb103641f, type: 3}
+  m_Name: kass3
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: kas3
+  displayName: 'cas. "Secret" '
+  icon: {fileID: -3097378024852443985, guid: 377ce0a678157d0419e38544ef9cc0ef, type: 3}
+  worldSprite: {fileID: -3097378024852443985, guid: 377ce0a678157d0419e38544ef9cc0ef, type: 3}
+  overridePlayerSprites: {fileID: 0}
+  isBinoculars: 0
+  isCamera: 0
+  cameraId: 0
+  isTablet: 0
+  isCrowbar: 0
+  isBoard: 0
+  isBox: 0
+  isChair: 0
+  isFlashlight: 0
+  isTV: 0
+  isFood: 0
+  broadcasts: []
+  boxSprite: {fileID: 0}
+  flashlightPrefab: {fileID: 0}
+  isCassette: 1
+  cassetteTape: {fileID: 8300000, guid: bf91229d3865ff645a9627689677144f, type: 3}
+  isTapeRecorder: 0
+  emptySprite: {fileID: 0}
+  withCassetteSprite: {fileID: 0}
+  playingSprite: {fileID: 0}
+  eatDuration: 1
+  speedBoostMultiplier: 2
+  speedBoostDuration: 10
+  staminaRestoreAmount: 0
+  eatSound: {fileID: 0}
+  worldScale: {x: 1, y: 1, z: 1}
+  customPrefab: {fileID: 5639266377969249149, guid: 5704500c5981ec1418970df2301b1c1f, type: 3}
