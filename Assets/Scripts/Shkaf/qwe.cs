@@ -19,6 +19,13 @@ public class HidingSpot : MonoBehaviour
     [SerializeField] private Key barricadeKey = Key.F;
     [SerializeField] private float interactionCooldown = 0.5f;
 
+    [Header("Интерфейс и Вид от 1-го лица")]
+    [SerializeField] private GameObject wardrobeUIOverlay; // Canvas с черной маской
+    [SerializeField] private float hidingCamSize = 1.5f;   // Приближение камеры в шкафу
+    [SerializeField] private float normalCamSize = 5f;     // Стандартный размер камеры
+    [SerializeField] private float lookSpeed = 3f;         // Скорость поворота головы на A/D
+    [SerializeField] private float maxLookOffset = 1.2f;   // Максимальный сдвиг взгляда влево/вправо
+
     [Header("Звуки")]
     [SerializeField] private AudioClip barricadeSound;
     [SerializeField] private AudioClip breakSound;
@@ -29,9 +36,7 @@ public class HidingSpot : MonoBehaviour
     [SerializeField] private GameObject itemPickupPrefab;
     [SerializeField] private Transform boardDropPoint;
 
-    [Header("Камера (Осмотр)")]
-    [SerializeField] private float maxPeekDistance = 4f;
-    [SerializeField] private float cameraReturnSpeed = 15f;
+    [Header("Камера (Анимация перехода)")]
     [SerializeField] private float transitionDuration = 0.2f;
 
     public bool isBarricaded = false;
@@ -46,12 +51,12 @@ public class HidingSpot : MonoBehaviour
     private Collider2D _playerCollider;
     private Camera _mainCamera;
 
-    // Флаги
+    // Флаги и переменные состояния
     private bool _playerInRange;
     private bool _isOccupied;
     private float _cooldownTimer;
-    private bool _isPeeking;
     private bool _isCameraTransitioning;
+    private float _currentLookOffset = 0f;
 
     private void Awake()
     {
@@ -66,12 +71,18 @@ public class HidingSpot : MonoBehaviour
         _spriteRenderer = GetComponent<SpriteRenderer>();
         _mainCamera = Camera.main;
 
+        if (_mainCamera != null && normalCamSize <= 0)
+        {
+            normalCamSize = _mainCamera.orthographicSize;
+        }
+
         if (exitPoint == null)
         {
             exitPoint = new GameObject("ExitPoint").transform;
             exitPoint.parent = transform;
             exitPoint.localPosition = new Vector3(0, -1f, 0);
         }
+
         RefreshSprite();
     }
 
@@ -90,21 +101,17 @@ public class HidingSpot : MonoBehaviour
             if (keyboard[interactKey].wasPressedThisFrame && _cooldownTimer <= 0)
                 ExitHidingSpot();
 
-            // Чтение зажатия ЛКМ для осмотра
-            if (Mouse.current != null)
-                _isPeeking = Mouse.current.leftButton.isPressed;
-
             return;
         }
 
         // ЛОГИКА СНАРУЖИ
         if (_playerInRange && !_isOccupied)
         {
-            // Поставить доску на F
+            // Поставить доску
             if (keyboard[barricadeKey].wasPressedThisFrame && _cooldownTimer <= 0)
                 TryBarricade();
 
-            // Залезть на Пробел (только если не заколочено)
+            // Залезть в шкаф (только если не заколочено)
             if (keyboard[interactKey].wasPressedThisFrame && _cooldownTimer <= 0 && !isBarricaded)
                 EnterHidingSpot();
         }
@@ -137,33 +144,44 @@ public class HidingSpot : MonoBehaviour
     {
         _isOccupied = true;
         _cooldownTimer = interactionCooldown;
-        _isPeeking = false;
+        _currentLookOffset = 0f;
 
         if (_playerController != null) _playerController.ForceStop();
 
-        // Отключаем скрипт плавной камеры, чтобы шкаф управлял камерой сам
+        // Отключаем внешнее управление камерой
         if (SmoothCamera2D.Instance != null) SmoothCamera2D.Instance.enabled = false;
 
+        // Скрываем игрока
         _player.transform.position = transform.position;
         if (_playerSpriteRenderer != null) _playerSpriteRenderer.enabled = false;
         if (_playerCollider != null) _playerCollider.enabled = false;
 
+        // Скрываем спрайт шкафа
+        if (_spriteRenderer != null) _spriteRenderer.enabled = false;
+
+        // Включаем маску UI
+        if (wardrobeUIOverlay != null) wardrobeUIOverlay.SetActive(true);
+
         StartCoroutine(MoveCameraToSpot());
-        RefreshSprite();
     }
 
     private void ExitHidingSpot()
     {
         _isOccupied = false;
         _cooldownTimer = interactionCooldown;
-        _isPeeking = false;
 
+        // Выключаем UI маску
+        if (wardrobeUIOverlay != null) wardrobeUIOverlay.SetActive(false);
+
+        // Возвращаем позицию и видимость игрока
         _player.transform.position = (exitPoint != null) ? exitPoint.position : transform.position + Vector3.down;
-
         if (_playerSpriteRenderer != null) _playerSpriteRenderer.enabled = true;
         if (_playerCollider != null) _playerCollider.enabled = true;
 
         if (_playerController != null) _playerController.ExitHiding();
+
+        // Возвращаем размер камеры к нормальному
+        if (_mainCamera != null) _mainCamera.orthographicSize = normalCamSize;
 
         // Возвращаем контроль камере
         if (SmoothCamera2D.Instance != null)
@@ -172,6 +190,7 @@ public class HidingSpot : MonoBehaviour
             SmoothCamera2D.Instance.ExitHidingMode();
         }
 
+        // Проявляем шкаф обратно
         RefreshSprite();
     }
 
@@ -180,53 +199,60 @@ public class HidingSpot : MonoBehaviour
         _isCameraTransitioning = true;
         Vector3 startPos = _mainCamera.transform.position;
         Vector3 endPos = new Vector3(transform.position.x, transform.position.y, startPos.z);
+        float startSize = _mainCamera.orthographicSize;
+
         float elapsed = 0;
         while (elapsed < transitionDuration)
         {
             elapsed += Time.deltaTime;
-            _mainCamera.transform.position = Vector3.Lerp(startPos, endPos, Mathf.SmoothStep(0, 1, elapsed / transitionDuration));
+            float t = Mathf.SmoothStep(0, 1, elapsed / transitionDuration);
+
+            _mainCamera.transform.position = Vector3.Lerp(startPos, endPos, t);
+            _mainCamera.orthographicSize = Mathf.Lerp(startSize, hidingCamSize, t);
             yield return null;
         }
+
         _mainCamera.transform.position = endPos;
+        _mainCamera.orthographicSize = hidingCamSize;
         _isCameraTransitioning = false;
     }
 
-    // --- ВОТ ЭТОТ МЕТОД ОТВЕЧАЕТ ЗА ОСМОТР (ЛКМ) ---
+    // --- ОСМОТР НА A / D ИЗНУТРИ ШКАФА ---
     void LateUpdate()
     {
         if (!_isOccupied || _isCameraTransitioning || _mainCamera == null) return;
 
+        var keyboard = Keyboard.current;
+        if (keyboard == null) return;
+
+        // Считываем нажатие A/D или стрелок влево/вправо
+        float inputX = 0f;
+        if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) inputX -= 1f;
+        if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) inputX += 1f;
+
+        // Изменяем сдвиг взгляда
+        _currentLookOffset += inputX * lookSpeed * Time.deltaTime;
+        _currentLookOffset = Mathf.Clamp(_currentLookOffset, -maxLookOffset, maxLookOffset);
+
+        // Обновляем позицию камеры относительно центра шкафа
         float cameraZ = _mainCamera.transform.position.z;
-
-        if (_isPeeking)
-        {
-            // Рассчитываем направление мыши относительно центра экрана
-            Vector3 mouseScreen = Mouse.current.position.ReadValue();
-            float screenX = (mouseScreen.x / Screen.width) * 2f - 1f;
-            float screenY = (mouseScreen.y / Screen.height) * 2f - 1f;
-            Vector2 direction = Vector2.ClampMagnitude(new Vector2(screenX, screenY), 1f);
-
-            // Сдвигаем камеру в сторону мыши
-            Vector3 targetPeekPos = new Vector3(
-                transform.position.x + direction.x * maxPeekDistance,
-                transform.position.y + direction.y * maxPeekDistance,
-                cameraZ
-            );
-            _mainCamera.transform.position = targetPeekPos;
-        }
-        else
-        {
-            // Плавно возвращаем камеру в центр шкафа
-            Vector3 centerPos = new Vector3(transform.position.x, transform.position.y, cameraZ);
-            _mainCamera.transform.position = Vector3.Lerp(_mainCamera.transform.position, centerPos, cameraReturnSpeed * Time.deltaTime);
-        }
+        Vector3 targetPos = new Vector3(transform.position.x + _currentLookOffset, transform.position.y, cameraZ);
+        _mainCamera.transform.position = targetPos;
     }
 
     private void RefreshSprite()
     {
         if (_spriteRenderer == null) return;
+
+        // Если игрок внутри, шкаф скрыт полностью
+        if (_isOccupied)
+        {
+            _spriteRenderer.enabled = false;
+            return;
+        }
+
+        _spriteRenderer.enabled = true;
         if (isBarricaded) _spriteRenderer.sprite = barricadedSprite;
-        else if (_isOccupied) _spriteRenderer.sprite = occupiedSprite;
         else _spriteRenderer.sprite = closedSprite;
     }
 

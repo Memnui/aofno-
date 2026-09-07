@@ -10,32 +10,33 @@ public class DayNightSystem : MonoBehaviour
     public Light2D globalLight;
     public Color[] hourlyColors = new Color[24]; // Цвет для каждого часа (0-23)
 
-    [Header("Параметры времени")]
+    [Header("Настройки времени")]
     public float timeSpeed = 100f; // Скорость времени
-    public int startHour = 8;     // Час начала игры
+    public int startHour = 8;     // Начальный час
+    public bool is24HourFormat = false; // false = 12-часовой (без минут), true = 24-часовой (с минутами)
 
-    [Header("UI элементы")]
+    [Header("UI Элементы")]
     public TextMeshProUGUI timeText;
     public TextMeshProUGUI dateText;
+    public TextMeshProUGUI periodText;
 
     private float _totalSeconds;
     private int _daysPassed = 1;
 
-    // Свойства для доступа из других скриптов
+    // Свойства для доступа из внешних скриптов
     public int Hours { get; private set; }
     public int Minutes { get; private set; }
-    public int DaysCount => _daysPassed; // Публичный доступ к номеру дня
+    public int DaysCount => _daysPassed;
+    public string CurrentPeriodName { get; private set; }
 
     private void Awake()
     {
         if (Instance == null) Instance = this;
-        // Устанавливаем начальное время
         _totalSeconds = startHour * 3600;
     }
 
     private void Update()
     {
-        // Обычное течение времени
         _totalSeconds += Time.deltaTime * timeSpeed;
 
         UpdateCalculations();
@@ -43,7 +44,6 @@ public class DayNightSystem : MonoBehaviour
         UpdateUI();
     }
 
-    // Метод для плавного прибавления времени (вызывается из Bed.cs во время сна)
     public void AddSeconds(float seconds)
     {
         _totalSeconds += seconds;
@@ -52,19 +52,48 @@ public class DayNightSystem : MonoBehaviour
         UpdateUI();
     }
 
+    // --- МЕТОДЫ ДЛЯ КНОПОК UI ---
+
+    // Вызов 1-й кнопкой
+    public void Set12HourFormat()
+    {
+        is24HourFormat = false;
+        UpdateUI();
+    }
+
+    // Вызов 2-й кнопкой
+    public void Set24HourFormat()
+    {
+        is24HourFormat = true;
+        UpdateUI();
+    }
+
+    // Переключатель для одной кнопки
+    public void ToggleTimeFormat()
+    {
+        is24HourFormat = !is24HourFormat;
+        UpdateUI();
+    }
+
     public void UpdateCalculations()
     {
         int totalIntSeconds = Mathf.FloorToInt(_totalSeconds);
 
-        // Расчет минут (0-59)
         Minutes = (totalIntSeconds / 60) % 60;
-
-        // Расчет часов (0-23)
         Hours = (totalIntSeconds / 3600) % 24;
-
-        // Расчет прошедших дней (делим общее время на количество секунд в сутках)
-        // 86400 секунд = 24 часа * 60 минут * 60 секунд
         _daysPassed = (totalIntSeconds / 86400) + 1;
+
+        CurrentPeriodName = GetPeriodOfDay(Hours);
+    }
+
+    private string GetPeriodOfDay(int hour)
+    {
+        if (hour >= 4 && hour < 6) return "Рассвет";
+        if (hour >= 6 && hour < 12) return "Утро";
+        if (hour >= 12 && hour < 17) return "День";
+        if (hour >= 17 && hour < 20) return "Вечер";
+        if (hour >= 20 && hour < 22) return "Закат";
+        return "Ночь";
     }
 
     public void UpdateVisuals()
@@ -74,19 +103,34 @@ public class DayNightSystem : MonoBehaviour
         int currentHourIndex = Hours;
         int nextHourIndex = (Hours + 1) % 24;
 
-        // Плавный переход цвета между текущим и следующим часом
         float t = Minutes / 60f;
         globalLight.color = Color.Lerp(hourlyColors[currentHourIndex], hourlyColors[nextHourIndex], t);
     }
 
     public void UpdateUI()
     {
-        // Обновление часов 00:00
         if (timeText != null)
-            timeText.text = string.Format("{0:00}:{1:00}", Hours, Minutes);
+        {
+            if (is24HourFormat)
+            {
+                // Формат 24H с минутами: 14:05
+                timeText.text = string.Format("{0:00}:{1:00}", Hours, Minutes);
+            }
+            else
+            {
+                // Формат 12H без минут: 02 PM
+                string amPm = Hours >= 12 ? "PM" : "AM";
+                int displayHour = Hours % 12;
+                if (displayHour == 0) displayHour = 12;
 
-        // Обновление номера дня
+                timeText.text = string.Format("{0:00} {1}", displayHour, amPm);
+            }
+        }
+
         if (dateText != null)
             dateText.text = "День: " + _daysPassed;
+
+        if (periodText != null)
+            periodText.text = CurrentPeriodName;
     }
 }
