@@ -53,6 +53,11 @@ public class Player : MonoBehaviour
     public Transform dropPoint;
     public GameObject worldItemPrefab;
 
+    [Header("Перетаскивание предметов")]
+    [SerializeField] private Key dragKey = Key.E;
+
+    private DraggableItem _nearbyDraggableItem;
+
     [Header("Inventory Visuals")]
     public Image[] slotBackgrounds;
     public Image[] slotIcons;
@@ -328,16 +333,15 @@ public class Player : MonoBehaviour
             return;
         }
 
-        // Выбор скорости: Приоритет коробки > приседа > бега
+        // Фрагмент из FixedUpdate()
         float currentSpeed = walkSpeed;
         if (_isInBox) currentSpeed = boxMoveSpeed;
         else if (_isCrouching) currentSpeed = crouchSpeed;
         else if (_isRunning) currentSpeed = runSpeed;
 
-        // Буст скорости от съеденной еды действует во всех режимах движения
-        currentSpeed *= _speedBoostMultiplier;
 
-        _rb.linearVelocity = _moveInput * currentSpeed;
+        currentSpeed *= _speedBoostMultiplier;
+        _rb.linearVelocity = _moveInput * currentSpeed; _rb.linearVelocity = _moveInput * currentSpeed;
     }
 
     // ─────────────────────────────────────────────
@@ -1479,6 +1483,11 @@ public class Player : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
+        // --- ДОБАВИТЬ ПРОВЕРКУ ---
+        if (other.TryGetComponent<DraggableItem>(out var dragItem))
+            _nearbyDraggableItem = dragItem;
+        // -------------------------
+
         var item = other.GetComponent<ItemPickup>();
         if (item && !_itemsNearby.Contains(item)) _itemsNearby.Add(item);
 
@@ -1494,6 +1503,11 @@ public class Player : MonoBehaviour
 
     private void OnTriggerExit2D(Collider2D other)
     {
+        // --- ДОБАВИТЬ ПРОВЕРКУ ---
+        if (other.TryGetComponent<DraggableItem>(out var dragItem) && _nearbyDraggableItem == dragItem)
+            _nearbyDraggableItem = null;
+        // -------------------------
+
         var item = other.GetComponent<ItemPickup>();
         if (item) _itemsNearby.Remove(item);
 
