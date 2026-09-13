@@ -72,29 +72,46 @@ public class ItemInspectUI : MonoBehaviour
 
     public void Show(ItemInspect item, System.Action onClose)
     {
-        _pages = item.pages != null && item.pages.Length > 0
+        string[] pages = item.pages != null && item.pages.Length > 0
             ? item.pages
             : new string[] { "" };
+        ShowInternal(item.itemTitle, pages, item.itemSprite, onClose);
+    }
+
+    /// <summary>
+    /// Показывает текст для предмета, который уже виден прямо в мире
+    /// (после того как камера подъехала к нему) — без иконки в панели,
+    /// сам предмет на экране и есть "картинка".
+    /// </summary>
+    public void ShowWorldText(string title, string[] pages, System.Action onClose)
+    {
+        string[] safePages = pages != null && pages.Length > 0
+            ? pages
+            : new string[] { "" };
+        ShowInternal(title, safePages, null, onClose);
+    }
+
+    private void ShowInternal(string title, string[] pages, Sprite sprite, System.Action onClose)
+    {
+        _pages = pages;
         _currentPage = 0;
         _onClose = onClose;
         _isVisible = true;
 
-        // Заполняем UI
         if (titleText != null)
         {
-            titleText.text = item.itemTitle;
-            titleText.gameObject.SetActive(!string.IsNullOrEmpty(item.itemTitle));
+            titleText.text = title;
+            titleText.gameObject.SetActive(!string.IsNullOrEmpty(title));
         }
 
         if (itemImage != null)
         {
-            itemImage.sprite = item.itemSprite;
-            itemImage.gameObject.SetActive(item.itemSprite != null);
+            itemImage.sprite = sprite;
+            itemImage.gameObject.SetActive(sprite != null);
         }
 
         ShowPage(0);
 
-        // Выкатываем панель
         gameObject.SetActive(true);
         if (_slideCoroutine != null) StopCoroutine(_slideCoroutine);
         _slideCoroutine = StartCoroutine(Slide(_shownPos + slideOffset, _shownPos));

@@ -17,22 +17,23 @@ public class SmoothCamera2D : MonoBehaviour
     public float normalSize = 5f;
     public float hidingSize = 3.5f;
     public float zoomSpeed = 5f;
+    [Tooltip("Сглаживание зума (SmoothDamp) — меньше = быстрее реагирует, больше = плавнее без подёргиваний")]
+    [Range(0.01f, 0.5f)] public float zoomSmoothTime = 0.15f;
 
     [Header("Настройки Виньетки")]
     [Range(0f, 1f)] public float vignetteOpacity = 0.45f;
     public float vignetteFadeSpeed = 4f;
 
     [Header("Отскок при остановке")]
-    [Tooltip("Порог скорости бега для отскока")]
     public float runVelocityThreshold = 4f;
-    [Tooltip("Порог скорости ходьбы для отскока")]
     public float walkVelocityThreshold = 1.5f;
-    [Tooltip("Сила отскока после бега")]
     public float bounceStrengthRun = 0.4f;
-    [Tooltip("Сила отскока после ходьбы")]
     public float bounceStrengthWalk = 0.12f;
-    [Tooltip("Скорость возврата камеры после отскока")]
     public float bounceReturnSpeed = 5f;
+
+    [Header("Сглаживание смены направления")]
+    [Range(0f, 1f)]
+    public float directionChangeDamping = 0.4f;
 
     private Camera _cam;
     private float _targetSize;
@@ -41,17 +42,13 @@ public class SmoothCamera2D : MonoBehaviour
     private bool _canFollowTarget = true;
     private bool _isIndoors = false;
     private bool _isHiding = false;
+    private float _zoomVelocity; // для SmoothDamp зума
 
     // Отскок
     private Vector3 _lastPlayerPos;
     private Vector3 _playerVelocity;
     private Vector3 _lastPlayerVelocity;
     private Vector3 _bounceOffset;
-
-    [Header("Сглаживание смены направления")]
-    [Tooltip("Насколько сильно гасится скорость камеры при смене направления (0=нет, 1=полностью)")]
-    [Range(0f, 1f)]
-    public float directionChangeDamping = 0.4f;
 
     private void Awake()
     {
@@ -73,12 +70,22 @@ public class SmoothCamera2D : MonoBehaviour
 
     private void Update()
     {
-        bool shouldShowVisuals = _isIndoors || _isHiding;
-        _targetSize = shouldShowVisuals ? hidingSize : normalSize;
-        _targetVignette = shouldShowVisuals ? vignetteOpacity : 0f;
+        bool isFocusedElsewhere = target != null && target != _playerTransform;
+
+        if (!isFocusedElsewhere)
+        {
+            // Если игрок прячется, зумом управляет сторонний скрипт (HidingSpot)
+            if (!_isHiding)
+            {
+                _targetSize = _isIndoors ? hidingSize : normalSize;
+            }
+
+            _targetVignette = (_isIndoors || _isHiding) ? vignetteOpacity : 0f;
+        }
 
         if (Mathf.Abs(_cam.orthographicSize - _targetSize) > 0.001f)
-            _cam.orthographicSize = Mathf.Lerp(_cam.orthographicSize, _targetSize, Time.deltaTime * zoomSpeed);
+            _cam.orthographicSize = Mathf.SmoothDamp(
+                _cam.orthographicSize, _targetSize, ref _zoomVelocity, zoomSmoothTime);
 
         if (_vignette != null)
             _vignette.intensity.value = Mathf.MoveTowards(
@@ -89,28 +96,22 @@ public class SmoothCamera2D : MonoBehaviour
     {
         if (target == null || !_canFollowTarget) return;
 
-        // Считаем скорость игрока
         Vector3 playerDelta = target.position - _lastPlayerPos;
         _playerVelocity = playerDelta / Time.deltaTime;
         _lastPlayerPos = target.position;
 
         float speed = new Vector2(_playerVelocity.x, _playerVelocity.y).magnitude;
 
-        // Смена направления — гасим velocity камеры чтобы не было рывка
         if (_lastPlayerVelocity.sqrMagnitude > 0.1f && _playerVelocity.sqrMagnitude > 0.1f)
         {
             float dot = Vector3.Dot(_lastPlayerVelocity.normalized, _playerVelocity.normalized);
             if (dot < 0f)
             {
-                // Игрок развернулся — частично гасим скорость камеры
                 _currentVelocity = Vector3.Lerp(_currentVelocity, Vector3.zero,
                     directionChangeDamping * Mathf.Abs(dot));
             }
         }
         _lastPlayerVelocity = _playerVelocity;
-
-        // Детект резкой остановки:
-        // была высокая скорость → теперь низкая
 
         bool playerStopped = speed < 0.5f;
 
@@ -132,7 +133,6 @@ public class SmoothCamera2D : MonoBehaviour
             }
         }
 
-        // Плавно возвращаем отскок к нулю
         _bounceOffset = Vector3.Lerp(_bounceOffset, Vector3.zero, bounceReturnSpeed * Time.deltaTime);
 
         Vector3 targetPos = target.position + offset + _bounceOffset;
@@ -140,12 +140,16 @@ public class SmoothCamera2D : MonoBehaviour
             transform.position, targetPos, ref _currentVelocity, smoothTime);
     }
 
+    public void SetTargetZoom(float newSize)
+    {
+        _targetSize = newSize;
+    }
+
     public void SetIndoorStatus(bool indoors) => _isIndoors = indoors;
     public void SetHidingStatus(bool hiding) => _isHiding = hiding;
     public void ToggleHidingVisuals(bool active) => SetHidingStatus(active);
     public void SetBoxZoom(bool active) => SetHidingStatus(active);
 
-    /// <summary>Перемещает камеру в конкретную позицию, отцепляя от игрока.</summary>
     public void SetCameraFreePosition(Vector3 pos)
     {
         _canFollowTarget = false;
@@ -153,7 +157,6 @@ public class SmoothCamera2D : MonoBehaviour
         _currentVelocity = Vector3.zero;
     }
 
-    /// <summary>Возвращает камеру к игроку.</summary>
     public void ReturnToPlayer()
     {
         _canFollowTarget = true;
@@ -173,8 +176,20 @@ public class SmoothCamera2D : MonoBehaviour
         SetHidingStatus(false);
     }
 
-    public void EnterDialogueZoom(Transform npc) { target = npc; _targetSize = 4f; }
-    public void ExitDialogueZoom() { target = _playerTransform; _targetSize = normalSize; }
+    public void EnterDialogueZoom(Transform npc) => EnterFocusZoom(npc, 4f);
+    public void ExitDialogueZoom() => ExitFocusZoom();
     public void FocusOnNPC() { }
     public void FocusOnPlayer() { target = _playerTransform; }
+
+    public void EnterFocusZoom(Transform focusTarget, float zoomSize)
+    {
+        target = focusTarget;
+        _targetSize = zoomSize;
+    }
+
+    public void ExitFocusZoom()
+    {
+        target = _playerTransform;
+        _targetSize = normalSize;
+    }
 }

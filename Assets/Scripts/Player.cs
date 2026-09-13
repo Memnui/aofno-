@@ -55,7 +55,9 @@ public class Player : MonoBehaviour
 
     [Header("Перетаскивание предметов")]
     [SerializeField] private Key dragKey = Key.E;
+    [SerializeField] private float dragSpeedMultiplier = 0.5f; // 0.5 = 50% от обычной скорости при таскании
 
+    private DraggableItem _currentDraggedItem;
     private DraggableItem _nearbyDraggableItem;
 
     [Header("Inventory Visuals")]
@@ -333,15 +335,20 @@ public class Player : MonoBehaviour
             return;
         }
 
-        // Фрагмент из FixedUpdate()
+        // Выбор скорости: Приоритет коробки > приседа > бега
         float currentSpeed = walkSpeed;
         if (_isInBox) currentSpeed = boxMoveSpeed;
         else if (_isCrouching) currentSpeed = crouchSpeed;
         else if (_isRunning) currentSpeed = runSpeed;
 
-
+        // Буст скорости от съеденной еды действует во всех режимах движения
         currentSpeed *= _speedBoostMultiplier;
-        _rb.linearVelocity = _moveInput * currentSpeed; _rb.linearVelocity = _moveInput * currentSpeed;
+
+        // Замедление при таскании предмета
+        if (_currentDraggedItem != null)
+            currentSpeed *= dragSpeedMultiplier;
+
+        _rb.linearVelocity = _moveInput * currentSpeed;
     }
 
     // ─────────────────────────────────────────────
@@ -1466,6 +1473,7 @@ public class Player : MonoBehaviour
         StopMovement();
         _rb.linearVelocity = Vector2.zero;
         _rb.bodyType = RigidbodyType2D.Kinematic;
+
     }
 
     public void ExitHiding()
@@ -1483,11 +1491,6 @@ public class Player : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        // --- ДОБАВИТЬ ПРОВЕРКУ ---
-        if (other.TryGetComponent<DraggableItem>(out var dragItem))
-            _nearbyDraggableItem = dragItem;
-        // -------------------------
-
         var item = other.GetComponent<ItemPickup>();
         if (item && !_itemsNearby.Contains(item)) _itemsNearby.Add(item);
 
@@ -1499,15 +1502,11 @@ public class Player : MonoBehaviour
 
         var door = other.GetComponent<Door>();
         if (door) _doorInRange = door;
+
     }
 
     private void OnTriggerExit2D(Collider2D other)
     {
-        // --- ДОБАВИТЬ ПРОВЕРКУ ---
-        if (other.TryGetComponent<DraggableItem>(out var dragItem) && _nearbyDraggableItem == dragItem)
-            _nearbyDraggableItem = null;
-        // -------------------------
-
         var item = other.GetComponent<ItemPickup>();
         if (item) _itemsNearby.Remove(item);
 
@@ -1520,7 +1519,9 @@ public class Player : MonoBehaviour
 
         var door = other.GetComponent<Door>();
         if (door && _doorInRange == door) _doorInRange = null;
+
     }
+
 
     private void OnApplicationFocus(bool hasFocus)
     {
