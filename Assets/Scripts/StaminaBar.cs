@@ -1,6 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 
+[RequireComponent(typeof(CanvasGroup))]
 public class StaminaBar : MonoBehaviour
 {
     [Header("Ссылки")]
@@ -14,7 +15,15 @@ public class StaminaBar : MonoBehaviour
     [Header("Направление")]
     [SerializeField] private FillDirection fillDirection = FillDirection.LeftToRight;
 
+    [Header("Плавное появление / исчезновение")]
+    [SerializeField] private float fadeSpeed = 4f;   // Скорость проявляния и исчезновения
+    [SerializeField] private float hideDelay = 0.8f; // Задержка перед скрытием после полного заполнения
+
     private RectTransform _fillRect;
+    private CanvasGroup _canvasGroup;
+    private float _targetAlpha = 0f;
+    private float _hideTimer = 0f;
+    private bool _isFull = true;
 
     public enum FillDirection
     {
@@ -27,6 +36,8 @@ public class StaminaBar : MonoBehaviour
     {
         if (fillImage != null)
             _fillRect = fillImage.GetComponent<RectTransform>();
+
+        _canvasGroup = GetComponent<CanvasGroup>();
     }
 
     private void Start()
@@ -35,8 +46,37 @@ public class StaminaBar : MonoBehaviour
         {
             ConfigureFillAnchors();
             _fillRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, fillHeight);
+        }
 
-            Debug.Log($"[StaminaBar] Fill configured: width={fillMaxWidth}, height={fillHeight}, offset={fillOffset}, direction={fillDirection}");
+        // При старте игры стамина заполнена и скрыта
+        if (_canvasGroup != null)
+        {
+            _canvasGroup.alpha = 0f;
+            _targetAlpha = 0f;
+        }
+    }
+
+    private void Update()
+    {
+        if (_canvasGroup == null) return;
+
+        // Если стамина заполнена — отсчитываем задержку перед плавным исчезновением
+        if (_isFull && _targetAlpha > 0f)
+        {
+            if (_hideTimer > 0f)
+            {
+                _hideTimer -= Time.deltaTime;
+            }
+            else
+            {
+                _targetAlpha = 0f;
+            }
+        }
+
+        // Плавная интерполяция прозрачности
+        if (!Mathf.Approximately(_canvasGroup.alpha, _targetAlpha))
+        {
+            _canvasGroup.alpha = Mathf.MoveTowards(_canvasGroup.alpha, _targetAlpha, fadeSpeed * Time.deltaTime);
         }
     }
 
@@ -45,7 +85,6 @@ public class StaminaBar : MonoBehaviour
         switch (fillDirection)
         {
             case FillDirection.LeftToRight:
-                // Якорь слева, растёт вправо
                 _fillRect.anchorMin = new Vector2(0, 0.5f);
                 _fillRect.anchorMax = new Vector2(0, 0.5f);
                 _fillRect.pivot = new Vector2(0, 0.5f);
@@ -53,7 +92,6 @@ public class StaminaBar : MonoBehaviour
                 break;
 
             case FillDirection.RightToLeft:
-                // Якорь справа, растёт влево
                 _fillRect.anchorMin = new Vector2(1, 0.5f);
                 _fillRect.anchorMax = new Vector2(1, 0.5f);
                 _fillRect.pivot = new Vector2(1, 0.5f);
@@ -61,7 +99,6 @@ public class StaminaBar : MonoBehaviour
                 break;
 
             case FillDirection.Center:
-                // Якорь по центру, растёт в обе стороны
                 _fillRect.anchorMin = new Vector2(0.5f, 0.5f);
                 _fillRect.anchorMax = new Vector2(0.5f, 0.5f);
                 _fillRect.pivot = new Vector2(0.5f, 0.5f);
@@ -86,5 +123,21 @@ public class StaminaBar : MonoBehaviour
         float width = fillMaxWidth * ratio;
 
         _fillRect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+
+        // Если стамина тратится/не полная — мгновенно включаем видимость (начнется плавная проявляемость)
+        if (ratio < 0.999f)
+        {
+            _isFull = false;
+            _targetAlpha = 1f;
+        }
+        else
+        {
+            // Как только стамина заполнилась до 100% — запускаем таймер перед скрытием
+            if (!_isFull)
+            {
+                _isFull = true;
+                _hideTimer = hideDelay;
+            }
+        }
     }
 }

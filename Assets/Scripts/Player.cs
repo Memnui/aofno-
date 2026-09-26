@@ -5,6 +5,15 @@ using System.Collections.Generic;
 using System.Collections;
 using TMPro;
 
+[System.Serializable]
+public struct SurfaceAudioGroup
+{
+    public SurfaceType surfaceType;
+    public AudioClip[] walkSounds;
+    public AudioClip[] runSounds;
+    public AudioClip[] crouchSounds;
+}
+
 [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D), typeof(SpriteRenderer))]
 [RequireComponent(typeof(AudioSource))]
 public class Player : MonoBehaviour
@@ -12,7 +21,7 @@ public class Player : MonoBehaviour
     [Header("Movement")]
     [SerializeField] private float walkSpeed = 2f;
     [SerializeField] private float runSpeed = 5f;
-    [SerializeField] private float boxMoveSpeed = 1.2f; // Скорость в коробке
+    [SerializeField] private float boxMoveSpeed = 1.2f;
 
     [Header("Crouch")]
     [SerializeField] private Key crouchKey = Key.LeftCtrl;
@@ -24,16 +33,25 @@ public class Player : MonoBehaviour
     [Header("Stamina")]
     [SerializeField] private float maxStamina = 100f;
     [SerializeField] private float staminaDrainRate = 25f;
-    [SerializeField] private float staminaRechargeRate = 40f; // Больше не используется — регенерация теперь через quickStaminaFillRate (см. ниже). Оставлено, чтобы не потерять значение в старых сценах.
+    [SerializeField] private float staminaRechargeRate = 40f;
     [SerializeField] private float staminaRechargeDelay = 1.0f;
-    [SerializeField] private float quickStaminaFillRate = 150f; // скорость плавного топ-апа до 100% (быстрее обычного restore)
+    [SerializeField] private float quickStaminaFillRate = 150f;
     [SerializeField] private StaminaBar staminaBar;
     [SerializeField] private MinimapUI minimapUI;
 
-    [Header("Audio")]
-    [SerializeField] private AudioClip[] footstepSounds;
+    [Header("Audio (Звуки шагов по поверхностям)")]
+    [SerializeField] private SurfaceType defaultSurface = SurfaceType.Floor;
+    [SerializeField] private List<SurfaceAudioGroup> surfaceAudioGroups = new List<SurfaceAudioGroup>();
+    [SerializeField] private LayerMask surfaceLayerMask = ~0;
+
+    [Header("Интервалы и громкость шагов")]
     [SerializeField] private float stepIntervalWalk = 0.5f;
     [SerializeField] private float stepIntervalRun = 0.3f;
+    [SerializeField] private float stepIntervalCrouch = 0.7f;
+
+    [Range(0f, 1f)][SerializeField] private float walkVolume = 0.5f;
+    [Range(0f, 1f)][SerializeField] private float runVolume = 0.7f;
+    [Range(0f, 1f)][SerializeField] private float crouchVolume = 0.2f;
 
     [Header("Tape Recorder")]
     [SerializeField][Range(0f, 1f)] private float inventoryTapeRecorderVolume = 0.35f;
@@ -55,7 +73,7 @@ public class Player : MonoBehaviour
 
     [Header("Перетаскивание предметов")]
     [SerializeField] private Key dragKey = Key.E;
-    [SerializeField] private float dragSpeedMultiplier = 0.5f; // 0.5 = 50% от обычной скорости при таскании
+    [SerializeField] private float dragSpeedMultiplier = 0.5f;
 
     private DraggableItem _currentDraggedItem;
     private DraggableItem _nearbyDraggableItem;
@@ -105,8 +123,8 @@ public class Player : MonoBehaviour
     private bool _isRunning;
     private bool _isExhausted;
     private bool _isIdleMode;
-    private bool _isInBox; // Находится ли игрок в коробке
-    private bool _isCrouching; // Находится ли игрок в приседе
+    private bool _isInBox;
+    private bool _isCrouching;
 
     // ── Буст скорости от еды ──
     private float _speedBoostMultiplier = 1f;
@@ -158,7 +176,6 @@ public class Player : MonoBehaviour
         float timer = 0;
         while (timer < duration)
         {
-            // Прерывание, если игрок отпустил кнопку F
             if (!_keyboard[tapeRecorderToggleKey].isPressed)
             {
                 if (ProgressIndicator.Instance != null) ProgressIndicator.Instance.Hide();
@@ -175,10 +192,6 @@ public class Player : MonoBehaviour
         isMovementLocked = false;
         onComplete?.Invoke();
     }
-    // ─────────────────────────────────────────────
-    // AWAKE / START
-    // ─────────────────────────────────────────────
-
 
     private void Awake()
     {
@@ -201,7 +214,6 @@ public class Player : MonoBehaviour
         _audioSource = GetComponent<AudioSource>();
         _collider = GetComponent<Collider2D>();
 
-        // Присед — сохраняем исходные габариты коллайдера
         if (_collider is BoxCollider2D box)
         {
             _defaultColliderSize = box.size;
@@ -220,7 +232,7 @@ public class Player : MonoBehaviour
         _defaultLayer = gameObject.layer;
         _crouchLayer = LayerMask.NameToLayer(crouchColliderLayer);
         if (_crouchLayer == -1)
-            Debug.LogWarning($"Player: слой '{crouchColliderLayer}' не найден. Создай его в Project Settings > Tags and Layers, иначе присед будет работать только визуально, без прохождения через потайные стены.");
+            Debug.LogWarning($"Player: слой '{crouchColliderLayer}' не найден. Создай его в Project Settings > Tags and Layers.");
 
         _tapeRecorderAudioSource = gameObject.AddComponent<AudioSource>();
         _tapeRecorderAudioSource.spatialBlend = 1f;
@@ -270,10 +282,6 @@ public class Player : MonoBehaviour
         Cursor.lockState = CursorLockMode.Confined;
     }
 
-    // ─────────────────────────────────────────────
-    // UPDATE / FIXED UPDATE
-    // ─────────────────────────────────────────────
-
     private void Update()
     {
         _keyboard = Keyboard.current;
@@ -285,6 +293,7 @@ public class Player : MonoBehaviour
             _verticalKeys.Clear();
             _moveInput = Vector2.zero;
             _isRunning = false;
+            if (_audioSource.isPlaying) _audioSource.Stop();
             return;
         }
 
@@ -293,6 +302,7 @@ public class Player : MonoBehaviour
 
         if (_isHiding)
         {
+            if (_audioSource.isPlaying) _audioSource.Stop();
             UpdateStamina(false, false, dt);
             return;
         }
@@ -300,6 +310,7 @@ public class Player : MonoBehaviour
         if (isMovementLocked || _isInDialogue)
         {
             StopMovement();
+            if (_audioSource.isPlaying) _audioSource.Stop();
             UpdateStamina(false, false, dt);
             return;
         }
@@ -315,10 +326,15 @@ public class Player : MonoBehaviour
             UpdateSprite(_lastMoveDir.x, _lastMoveDir.y);
             HandleFootsteps(dt);
         }
-        else if (_isCrouching)
+        else
         {
-            // Обновляем сприт статичного приседа, даже если игрок стоит на месте
-            UpdateSprite(_lastMoveDir.x, _lastMoveDir.y);
+            _stepTimer = 0f;
+            if (_audioSource.isPlaying) _audioSource.Stop();
+
+            if (_isCrouching)
+            {
+                UpdateSprite(_lastMoveDir.x, _lastMoveDir.y);
+            }
         }
 
         HandleInteractionInput();
@@ -335,38 +351,29 @@ public class Player : MonoBehaviour
             return;
         }
 
-        // Выбор скорости: Приоритет коробки > приседа > бега
         float currentSpeed = walkSpeed;
         if (_isInBox) currentSpeed = boxMoveSpeed;
         else if (_isCrouching) currentSpeed = crouchSpeed;
         else if (_isRunning) currentSpeed = runSpeed;
 
-        // Буст скорости от съеденной еды действует во всех режимах движения
         currentSpeed *= _speedBoostMultiplier;
 
-        // Замедление при таскании предмета
         if (_currentDraggedItem != null)
             currentSpeed *= dragSpeedMultiplier;
 
         _rb.linearVelocity = _moveInput * currentSpeed;
     }
 
-    // ─────────────────────────────────────────────
-    // ЛОГИКА ПРИСЕДА
-    // ─────────────────────────────────────────────
-
     private void UpdateCrouch()
     {
         bool wantsCrouch = _keyboard[crouchKey].isPressed;
 
-        // В коробке присед не действует — там своя логика
         if (_isInBox)
         {
             if (_isCrouching) SetCrouch(false);
             return;
         }
 
-        // Присед отменяет бег
         if (wantsCrouch && _isRunning)
             _isRunning = false;
 
@@ -378,7 +385,6 @@ public class Player : MonoBehaviour
     {
         _isCrouching = state;
 
-        // Коллайдер
         if (_collider is BoxCollider2D box)
         {
             box.size = state ? crouchColliderSize : _defaultColliderSize;
@@ -390,23 +396,16 @@ public class Player : MonoBehaviour
             cap.offset = state ? crouchColliderOffset : _defaultColliderOffset;
         }
 
-        // Слой — для физического прохождения через потайные стены
         if (_crouchLayer != -1)
             gameObject.layer = state ? _crouchLayer : _defaultLayer;
 
-        // Сразу обновляем спрайт под текущее направление
         UpdateSprite(_lastMoveDir.x, _lastMoveDir.y);
     }
-
-    // ─────────────────────────────────────────────
-    // ЛОГИКА КОРОБКИ
-    // ─────────────────────────────────────────────
 
     private void EnterBox(ItemData boxData)
     {
         if (_isInBox) return;
 
-        // На всякий случай выходим из приседа перед входом в коробку
         if (_isCrouching) SetCrouch(false);
 
         _isInBox = true;
@@ -429,15 +428,10 @@ public class Player : MonoBehaviour
         if (SmoothCamera2D.Instance != null)
             SmoothCamera2D.Instance.SetBoxZoom(false);
 
-        // Обновляем визуализацию, чтобы вернуть обычный спрайт игрока
         UpdateHeldItemSprites(GetCurrentSelectedItem());
 
         Debug.Log("Игрок вылез из коробки");
     }
-
-    // ─────────────────────────────────────────────
-    // ПАУЗА
-    // ─────────────────────────────────────────────
 
     public void OnGamePaused()
     {
@@ -505,10 +499,6 @@ public class Player : MonoBehaviour
         }
     }
 
-    // ─────────────────────────────────────────────
-    // ТАЙМЕРЫ
-    // ─────────────────────────────────────────────
-
     private void UpdateTimers(float dt)
     {
         if (_interactionCooldown > 0)
@@ -524,10 +514,6 @@ public class Player : MonoBehaviour
             }
         }
     }
-
-    // ─────────────────────────────────────────────
-    // ДВИЖЕНИЕ
-    // ─────────────────────────────────────────────
 
     private void HandleMovementInput()
     {
@@ -571,7 +557,6 @@ public class Player : MonoBehaviour
         bool runAttempt = _keyboard.leftShiftKey.isPressed ||
                           _keyboard.rightShiftKey.isPressed;
 
-        // Если в коробке и нажал бег — вылезаем
         if (_isInBox && runAttempt && IsMoving)
         {
             ExitBox();
@@ -599,10 +584,6 @@ public class Player : MonoBehaviour
         _verticalKeys.Clear();
         _stepTimer = 0;
     }
-
-    // ─────────────────────────────────────────────
-    // ИНВЕНТАРЬ
-    // ─────────────────────────────────────────────
 
     public ItemData GetInventorySlot(int index)
     {
@@ -655,7 +636,6 @@ public class Player : MonoBehaviour
         return true;
     }
 
-    /// <summary>Полностью очищает инвентарь (используется при загрузке сохранения).</summary>
     public void ClearInventory()
     {
         for (int i = 0; i < _inventoryData.Length; i++)
@@ -666,18 +646,8 @@ public class Player : MonoBehaviour
     public ItemData GetCurrentSelectedItem() => GetInventorySlot(_selectedSlotIndex);
     public int GetSelectedSlotIndex() => _selectedSlotIndex;
 
-    // ─────────────────────────────────────────────
-    // ЕДА
-    // ─────────────────────────────────────────────
-
-    /// <summary>
-    /// Съедает предмет: убирает из инвентаря и из мира, выдаёт временный буст скорости.
-    /// Вызывается по завершении удержания F (см. PerformLongAction в HandleInteractionInput).
-    /// </summary>
     private void EatItem(ItemData item, int slotIndex)
     {
-        // Защита: если слот за время удержания F вдруг изменился
-        // (например, предмет был удалён другим путём), ищем предмет заново.
         if (slotIndex < 0 || slotIndex >= _inventoryData.Length ||
             _inventoryData[slotIndex] != item)
         {
@@ -688,9 +658,8 @@ public class Player : MonoBehaviour
             }
         }
 
-        if (slotIndex == -1) return; // Предмета уже нет в инвентаре — есть нечего
+        if (slotIndex == -1) return;
 
-        // Если у предмета был активный мировой инстанс (на всякий случай) — уничтожаем
         if (item.worldInstance != null)
         {
             Destroy(item.worldInstance);
@@ -702,17 +671,12 @@ public class Player : MonoBehaviour
 
         RemoveItemFromInventory(slotIndex);
 
-        // Если стамина не полная — плавно и быстро заливаем её до 100%
         if (item.staminaRestoreAmount > 0f && _currentStamina < maxStamina)
             FillStaminaSmoothly();
 
         ApplySpeedBoost(item.speedBoostMultiplier, item.speedBoostDuration);
     }
 
-    /// <summary>
-    /// Выдаёт временный множитель скорости. Повторный вызов перезаписывает
-    /// текущий буст (не суммируется) — новая еда просто обновляет длительность/силу.
-    /// </summary>
     public void ApplySpeedBoost(float multiplier, float duration)
     {
         if (_speedBoostCoroutine != null) StopCoroutine(_speedBoostCoroutine);
@@ -787,11 +751,6 @@ public class Player : MonoBehaviour
         SetPlayerSprites(item?.overridePlayerSprites ?? defaultSprites);
     }
 
-
-    // ─────────────────────────────────────────────
-    // СЛОТЫ UI
-    // ─────────────────────────────────────────────
-
     private void ResetSlotTimer()
     {
         _slotIdleTimer = slotIdleTime;
@@ -851,7 +810,7 @@ public class Player : MonoBehaviour
         if (index < 0 || index >= _inventoryData.Length ||
             _selectedSlotIndex == index) return;
 
-        if (_isInBox) ExitBox(); // Вылезаем из коробки при смене слота
+        if (_isInBox) ExitBox();
 
         _selectedSlotIndex = index;
         ResetSlotTimer();
@@ -889,31 +848,23 @@ public class Player : MonoBehaviour
         target.localScale = original;
     }
 
-    // ─────────────────────────────────────────────
-    // ВЗАИМОДЕЙСТВИЕ
-    // ─────────────────────────────────────────────
-
     private void HandleInteractionInput()
     {
         if (_interactionCooldown > 0) return;
 
-        // Выбор слота цифрами
         if (_keyboard.digit1Key.wasPressedThisFrame) SelectSlot(0);
         else if (_keyboard.digit2Key.wasPressedThisFrame) SelectSlot(1);
         else if (_keyboard.digit3Key.wasPressedThisFrame) SelectSlot(2);
         else if (_keyboard.digit4Key.wasPressedThisFrame) SelectSlot(3);
 
-        // F — доска / магнитофон / КОРОБКА
         if (_keyboard[tapeRecorderToggleKey].wasPressedThisFrame)
         {
             ItemData currentItem = GetCurrentSelectedItem();
 
-            // 1. КОРОБКА
             if (currentItem != null && currentItem.isBox)
             {
                 if (!_isInBox)
                 {
-                    // ИСПРАВЛЕНИЕ: Заходим в коробку только если НЕ бежим в данный момент
                     if (!_isRunning)
                     {
                         EnterBox(currentItem);
@@ -932,7 +883,6 @@ public class Player : MonoBehaviour
                 return;
             }
 
-            // ЕДА: удержание F запускает индикатор прогресса, съедаем по завершению
             if (currentItem != null && currentItem.isFood)
             {
                 int slotToEat = _selectedSlotIndex;
@@ -944,18 +894,14 @@ public class Player : MonoBehaviour
                 return;
             }
 
-
-            // ЛОГИКА ЛОМА (Crowbar)
             if (currentItem != null && currentItem.isCrowbar)
             {
-                // Шкаф
                 if (_hidingSpotInRange != null && _hidingSpotInRange.IsBarricaded)
                 {
                     StartCoroutine(PerformLongAction(1.5f, () => _hidingSpotInRange.Unbarricade()));
                     _interactionCooldown = 0.3f;
                     return;
                 }
-                // Дверь
                 if (_doorInRange != null && _doorInRange.IsBarricaded)
                 {
                     StartCoroutine(PerformLongAction(1.5f, () => _doorInRange.Unbarricade()));
@@ -964,17 +910,14 @@ public class Player : MonoBehaviour
                 }
             }
 
-            // 2. Планшет
             if (currentItem != null && currentItem.isTablet) { _interactionCooldown = 0.3f; return; }
 
-            // 3. Доска у шкафа
             if (_hidingSpotInRange != null)
             {
                 bool hasBoard = currentItem != null && currentItem.isBoard;
                 if (hasBoard || _hidingSpotInRange.IsBarricaded) { _interactionCooldown = 0.3f; return; }
             }
 
-            // 4. Доска у двери
             if (_doorInRange != null && !_doorInRange.IsOpen && currentItem != null && currentItem.isBoard && !_doorInRange.IsBarricaded)
             {
                 if (_doorInRange.TryBarricade(currentItem)) RemoveItemFromInventory(_selectedSlotIndex);
@@ -986,7 +929,6 @@ public class Player : MonoBehaviour
             _interactionCooldown = 0.3f;
         }
 
-        // E — подобрать / диалог / мусорка
         if (_keyboard[interactKey].wasPressedThisFrame)
         {
             ResetSlotTimer();
@@ -994,7 +936,6 @@ public class Player : MonoBehaviour
             TryPickupNearestItem();
         }
 
-        // Q — выбросить / мусорка
         if (_keyboard[dropKey].wasPressedThisFrame)
         {
             if (_isInBox) ExitBox();
@@ -1120,7 +1061,6 @@ public class Player : MonoBehaviour
             item.worldInstance.SetActive(true);
             item.worldInstance.GetComponent<ItemPickup>()?.ResetPickup();
 
-            // Применяем направленный спрайт
             if (item.hasDirectionalSprites)
             {
                 var sr = item.worldInstance.GetComponent<SpriteRenderer>();
@@ -1141,7 +1081,6 @@ public class Player : MonoBehaviour
             var pickup = dropped.GetComponent<ItemPickup>();
             if (pickup != null) { pickup.Init(item); pickup.isPickedUp = false; }
 
-            // Применяем направленный спрайт
             if (item.hasDirectionalSprites)
             {
                 var sr = dropped.GetComponent<SpriteRenderer>();
@@ -1176,34 +1115,15 @@ public class Player : MonoBehaviour
             + new Vector3(randomDir.x * dropSpread, randomDir.y * dropSpread, 0f);
     }
 
-    /// <summary>
-    /// Возвращает спрайт предмета по последнему направлению движения игрока.
-    /// Использует 8 направлений: вниз, вниз-влево, влево, вверх-влево,
-    /// вверх, вверх-вправо, вправо, вниз-вправо.
-    /// </summary>
     private Sprite GetDirectionalSprite(ItemData item)
     {
         Vector2 dir = _lastMoveDir;
 
-        // Если игрок не двигался — вниз по умолчанию
         if (dir.sqrMagnitude < 0.01f)
             return item.spriteDown != null ? item.spriteDown : item.worldSprite;
 
         float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
-        // Приводим к [0, 360)
         if (angle < 0) angle += 360f;
-
-        // Разбиваем круг на 8 секторов по 45° каждый.
-        // Угол 0° = вправо, идём против часовой стрелки.
-        // Сектор:       угол
-        // Вправо        337.5 – 22.5
-        // Вверх-вправо  22.5  – 67.5
-        // Вверх         67.5  – 112.5
-        // Вверх-влево   112.5 – 157.5
-        // Влево         157.5 – 202.5
-        // Вниз-влево    202.5 – 247.5
-        // Вниз          247.5 – 292.5
-        // Вниз-вправо   292.5 – 337.5
 
         Sprite result;
 
@@ -1224,13 +1144,8 @@ public class Player : MonoBehaviour
         else
             result = item.spriteDownRight;
 
-        // Если нужный направленный спрайт не заполнен — фолбэк на worldSprite
         return result != null ? result : item.worldSprite;
     }
-
-    // ─────────────────────────────────────────────
-    // СТАМИНА
-    // ─────────────────────────────────────────────
 
     private void UpdateStamina(bool shouldDrain, bool isMoving, float dt)
     {
@@ -1245,9 +1160,6 @@ public class Player : MonoBehaviour
                 ? _rechargeTimer - dt
                 : Mathf.Max(0f, _rechargeTimer - dt);
 
-            // Быстрая плавная дозарядка до 100%, как только истёк таймер задержки.
-            // quickStaminaFillRate специально выше обычного staminaRechargeRate,
-            // чтобы неполная стамина быстро подтягивалась к максимуму.
             if (_rechargeTimer <= 0f)
                 _currentStamina = Mathf.MoveTowards(
                     _currentStamina, maxStamina, quickStaminaFillRate * dt);
@@ -1266,10 +1178,6 @@ public class Player : MonoBehaviour
         if (staminaBar) staminaBar.SetStamina(_currentStamina, maxStamina);
     }
 
-    /// <summary>
-    /// Телепортирует игрока в указанную позицию (используется при загрузке сохранения).
-    /// Синхронизирует Rigidbody2D, чтобы физика не "откатила" позицию на следующем шаге.
-    /// </summary>
     public void SetPosition(Vector3 position)
     {
         transform.position = position;
@@ -1280,11 +1188,6 @@ public class Player : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Быстро и плавно доливает стамину до максимума (100%), в отличие
-    /// от обычного медленного восстановления через staminaRechargeRate.
-    /// Используется едой с staminaRestoreAmount > 0.
-    /// </summary>
     private Coroutine _quickStaminaFillCoroutine;
 
     public void FillStaminaSmoothly()
@@ -1314,23 +1217,81 @@ public class Player : MonoBehaviour
         _quickStaminaFillCoroutine = null;
     }
 
-    // ─────────────────────────────────────────────
-    // ЗВУК
-    // ─────────────────────────────────────────────
+    // ── ОПРЕДЕЛЕНИЕ ПОВЕРХНОСТИ И ШАГИ ──
+
+    private SurfaceType DetectCurrentSurface()
+    {
+        Collider2D[] hits = Physics2D.OverlapPointAll(transform.position, surfaceLayerMask);
+        foreach (var hit in hits)
+        {
+            if (hit.TryGetComponent<GroundSurface>(out var surface))
+            {
+                return surface.surfaceType;
+            }
+        }
+        return defaultSurface;
+    }
+
+    private SurfaceAudioGroup GetAudioGroup(SurfaceType type)
+    {
+        for (int i = 0; i < surfaceAudioGroups.Count; i++)
+        {
+            if (surfaceAudioGroups[i].surfaceType == type)
+                return surfaceAudioGroups[i];
+        }
+
+        for (int i = 0; i < surfaceAudioGroups.Count; i++)
+        {
+            if (surfaceAudioGroups[i].surfaceType == defaultSurface)
+                return surfaceAudioGroups[i];
+        }
+
+        return default;
+    }
 
     private void HandleFootsteps(float dt)
     {
         _stepTimer -= dt;
         if (_stepTimer > 0) return;
 
-        if (footstepSounds?.Length > 0)
+        SurfaceType activeSurface = DetectCurrentSurface();
+        SurfaceAudioGroup group = GetAudioGroup(activeSurface);
+
+        AudioClip[] currentSounds = null;
+        float currentVolume = walkVolume;
+
+        if (_isCrouching)
         {
-            _audioSource.pitch = Random.Range(0.9f, 1.1f);
-            _audioSource.PlayOneShot(
-                footstepSounds[Random.Range(0, footstepSounds.Length)], 0.5f);
+            currentSounds = group.crouchSounds;
+            _stepTimer = stepIntervalCrouch;
+            currentVolume = crouchVolume;
+        }
+        else if (_isRunning)
+        {
+            currentSounds = group.runSounds;
+            _stepTimer = stepIntervalRun;
+            currentVolume = runVolume;
+        }
+        else
+        {
+            currentSounds = group.walkSounds;
+            _stepTimer = stepIntervalWalk;
+            currentVolume = walkVolume;
         }
 
-        _stepTimer = _isRunning ? stepIntervalRun : stepIntervalWalk;
+        if ((currentSounds == null || currentSounds.Length == 0) && activeSurface != defaultSurface)
+        {
+            SurfaceAudioGroup defaultGroup = GetAudioGroup(defaultSurface);
+            currentSounds = _isCrouching ? defaultGroup.crouchSounds : (_isRunning ? defaultGroup.runSounds : defaultGroup.walkSounds);
+        }
+
+        if (currentSounds != null && currentSounds.Length > 0)
+        {
+            _audioSource.Stop();
+            _audioSource.pitch = Random.Range(0.9f, 1.1f);
+            AudioClip clipToPlay = currentSounds[Random.Range(0, currentSounds.Length)];
+            _audioSource.PlayOneShot(clipToPlay, currentVolume);
+        }
     }
 
     private IEnumerator FadeOutInventoryTapeRecorder()
@@ -1375,10 +1336,6 @@ public class Player : MonoBehaviour
         }
         source.volume = 1f;
     }
-
-    // ─────────────────────────────────────────────
-    // СПРАЙТЫ
-    // ─────────────────────────────────────────────
 
     private void UpdateSprite(float x, float y)
     {
@@ -1429,7 +1386,7 @@ public class Player : MonoBehaviour
         if (x < -0.1f) return _currentSprites.crouchLeft;
         if (y > 0.1f) return _currentSprites.crouchUp;
         if (y < -0.1f) return _currentSprites.crouchDown;
-        return _currentSprites.crouchDown; // сприт "присел на месте", смотрит вниз по умолчанию
+        return _currentSprites.crouchDown;
     }
 
     private void UpdateSortingOrder()
@@ -1442,10 +1399,6 @@ public class Player : MonoBehaviour
         _currentSprites = newSprites;
         UpdateSprite(_lastMoveDir.x, _lastMoveDir.y);
     }
-
-    // ─────────────────────────────────────────────
-    // СОСТОЯНИЯ
-    // ─────────────────────────────────────────────
 
     public void StartDialogueState()
     {
@@ -1473,7 +1426,6 @@ public class Player : MonoBehaviour
         StopMovement();
         _rb.linearVelocity = Vector2.zero;
         _rb.bodyType = RigidbodyType2D.Kinematic;
-
     }
 
     public void ExitHiding()
@@ -1484,10 +1436,6 @@ public class Player : MonoBehaviour
         _rb.bodyType = RigidbodyType2D.Dynamic;
         _rb.WakeUp();
     }
-
-    // ─────────────────────────────────────────────
-    // ТРИГГЕРЫ
-    // ─────────────────────────────────────────────
 
     private void OnTriggerEnter2D(Collider2D other)
     {
@@ -1502,7 +1450,6 @@ public class Player : MonoBehaviour
 
         var door = other.GetComponent<Door>();
         if (door) _doorInRange = door;
-
     }
 
     private void OnTriggerExit2D(Collider2D other)
@@ -1519,9 +1466,7 @@ public class Player : MonoBehaviour
 
         var door = other.GetComponent<Door>();
         if (door && _doorInRange == door) _doorInRange = null;
-
     }
-
 
     private void OnApplicationFocus(bool hasFocus)
     {
