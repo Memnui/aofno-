@@ -87,10 +87,13 @@ public class Player : MonoBehaviour
     public Sprite normalSlotSprite;
     public Sprite selectedSlotSprite;
 
-    [Header("UI Animation")]
-    public float slotAnimSpeed = 15f;
-    public float slotAnimScale = 1.2f;
+    [Header("UI Dynamic Layout")]
+    [SerializeField] private float targetSelectedScale = 1.3f;
+    [SerializeField] private float pushApartDistance = 35f;
+    [SerializeField] private float uiAnimationSpeed = 12f;
     public float fadeSpeed = 5f;
+
+    private Vector2[] _slotOriginalPositions;
 
     [Header("System")]
     public GameObject pauseMenuUI;
@@ -165,7 +168,8 @@ public class Player : MonoBehaviour
 
     // ── Корутины ──
     private Coroutine _fadeCoroutine;
-    private Coroutine _slotAnimCoroutine;
+    private Coroutine _quickStaminaFillCoroutine;
+
     private IEnumerator PerformLongAction(float duration, System.Action onComplete)
     {
         isMovementLocked = true;
@@ -265,6 +269,15 @@ public class Player : MonoBehaviour
 
     private void Start()
     {
+        _slotOriginalPositions = new Vector2[slotBackgrounds.Length];
+        for (int i = 0; i < slotBackgrounds.Length; i++)
+        {
+            if (slotBackgrounds[i] != null)
+            {
+                _slotOriginalPositions[i] = slotBackgrounds[i].rectTransform.anchoredPosition;
+            }
+        }
+
         SelectSlot(0);
         ResetSlotTimer();
         RefreshInventoryUI();
@@ -299,6 +312,7 @@ public class Player : MonoBehaviour
 
         float dt = Time.deltaTime;
         UpdateTimers(dt);
+        UpdateInventoryDynamicUI(Time.unscaledDeltaTime);
 
         if (_isHiding)
         {
@@ -364,6 +378,39 @@ public class Player : MonoBehaviour
         _rb.linearVelocity = _moveInput * currentSpeed;
     }
 
+    private void UpdateInventoryDynamicUI(float dt)
+    {
+        if (_slotOriginalPositions == null || _slotOriginalPositions.Length == 0) return;
+
+        for (int i = 0; i < slotBackgrounds.Length; i++)
+        {
+            if (!slotBackgrounds[i]) continue;
+
+            RectTransform rect = slotBackgrounds[i].rectTransform;
+
+            Vector2 targetPos = _slotOriginalPositions[i];
+            float targetScale = 1f;
+
+            if (!_isIdleMode)
+            {
+                if (i == _selectedSlotIndex)
+                {
+                    targetScale = targetSelectedScale;
+                }
+                else
+                {
+                    if (i < _selectedSlotIndex)
+                        targetPos.x -= pushApartDistance;
+                    else if (i > _selectedSlotIndex)
+                        targetPos.x += pushApartDistance;
+                }
+            }
+
+            rect.anchoredPosition = Vector2.Lerp(rect.anchoredPosition, targetPos, dt * uiAnimationSpeed);
+            rect.localScale = Vector3.Lerp(rect.localScale, Vector3.one * targetScale, dt * uiAnimationSpeed);
+        }
+    }
+
     private void UpdateCrouch()
     {
         bool wantsCrouch = _keyboard[crouchKey].isPressed;
@@ -416,8 +463,6 @@ public class Player : MonoBehaviour
 
         if (SmoothCamera2D.Instance != null)
             SmoothCamera2D.Instance.SetBoxZoom(true);
-
-        Debug.Log("Игрок спрятался в коробку");
     }
 
     public void ExitBox()
@@ -429,8 +474,6 @@ public class Player : MonoBehaviour
             SmoothCamera2D.Instance.SetBoxZoom(false);
 
         UpdateHeldItemSprites(GetCurrentSelectedItem());
-
-        Debug.Log("Игрок вылез из коробки");
     }
 
     public void OnGamePaused()
@@ -796,7 +839,6 @@ public class Player : MonoBehaviour
             bool isSelected = !_isIdleMode && i == _selectedSlotIndex;
             slotBackgrounds[i].sprite =
                 isSelected ? selectedSlotSprite : normalSlotSprite;
-            slotBackgrounds[i].rectTransform.localScale = Vector3.one;
 
             if (slotNames != null && i < slotNames.Length &&
                 slotNames[i] != null)
@@ -816,36 +858,10 @@ public class Player : MonoBehaviour
         ResetSlotTimer();
         UpdateAllSlotsVisuals();
 
-        if (_slotAnimCoroutine != null) StopCoroutine(_slotAnimCoroutine);
-        _slotAnimCoroutine = StartCoroutine(
-            PulseSlotAnimation(slotBackgrounds[index].rectTransform));
-
         UpdateHeldItemSprites(_inventoryData[index]);
 
         if (minimapUI != null)
             minimapUI.OnInventorySelectionChanged(_inventoryData[index]);
-    }
-
-    private IEnumerator PulseSlotAnimation(RectTransform target)
-    {
-        Vector3 original = Vector3.one;
-        Vector3 peak = Vector3.one * slotAnimScale;
-        float t = 0;
-
-        while (t < 1)
-        {
-            t += Time.unscaledDeltaTime * slotAnimSpeed;
-            target.localScale = Vector3.Lerp(original, peak, t);
-            yield return null;
-        }
-        t = 0;
-        while (t < 1)
-        {
-            t += Time.unscaledDeltaTime * slotAnimSpeed;
-            target.localScale = Vector3.Lerp(peak, original, t);
-            yield return null;
-        }
-        target.localScale = original;
     }
 
     private void HandleInteractionInput()
@@ -868,10 +884,6 @@ public class Player : MonoBehaviour
                     if (!_isRunning)
                     {
                         EnterBox(currentItem);
-                    }
-                    else
-                    {
-                        Debug.Log("Нельзя спрятаться на бегу!");
                     }
                 }
                 else
@@ -952,7 +964,6 @@ public class Player : MonoBehaviour
 
         if (currentItem.insertedCassette == null)
         {
-            Debug.Log("Нет кассеты в магнитофоне!");
             return;
         }
 
@@ -1040,7 +1051,6 @@ public class Player : MonoBehaviour
         if (item.isBoard && _hidingSpotInRange != null &&
             _hidingSpotInRange.IsBarricaded)
         {
-            Debug.Log("[Player] Нельзя выбросить доску — она подпирает шкаф!");
             return;
         }
 
@@ -1188,8 +1198,6 @@ public class Player : MonoBehaviour
         }
     }
 
-    private Coroutine _quickStaminaFillCoroutine;
-
     public void FillStaminaSmoothly()
     {
         if (_quickStaminaFillCoroutine != null) StopCoroutine(_quickStaminaFillCoroutine);
@@ -1216,8 +1224,6 @@ public class Player : MonoBehaviour
         _lastStaminaUI = _currentStamina;
         _quickStaminaFillCoroutine = null;
     }
-
-    // ── ОПРЕДЕЛЕНИЕ ПОВЕРХНОСТИ И ШАГИ ──
 
     private SurfaceType DetectCurrentSurface()
     {
