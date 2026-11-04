@@ -241,7 +241,7 @@ public class PauseMenu : MonoBehaviour
     public void OnQuitButton()
     {
         Time.timeScale = 1f;
-        SceneManager.LoadScene("_Recovery/0 (19)");
+        SceneManager.LoadScene("_Recovery/0 (25)");
     }
 
     // ──────────────────────────────────────────────

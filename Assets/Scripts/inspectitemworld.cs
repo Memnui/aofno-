@@ -39,12 +39,20 @@ public class WorldItemInspect : MonoBehaviour
     private bool playerNearby;
     private bool isInspecting;
     private float cooldown;
+
     private Player player;
+    private SpriteRenderer playerSprite; // Ссылка на спрайт игрока для изменения прозрачности
     private Transform _anchor; // используется только в режиме координат
 
     private void Awake()
     {
         player = FindAnyObjectByType<Player>();
+
+        // Получаем SpriteRenderer игрока для управления невидимостью
+        if (player != null)
+        {
+            playerSprite = player.GetComponent<SpriteRenderer>();
+        }
 
         if (useManualCoordinates)
         {
@@ -88,13 +96,13 @@ public class WorldItemInspect : MonoBehaviour
         if (player != null)
         {
             player.isMovementLocked = true;
-
         }
 
-        // Камера переключается на точку осмотра — точно так же, как при диалоге с NPC
+        // Камера переключается на точку осмотра, а игрок плавно исчезает
         if (SmoothCamera2D.Instance != null)
         {
             SmoothCamera2D.Instance.EnterFocusZoom(GetFocusTarget(), focusZoom);
+            StartCoroutine(FadePlayerAlpha(0f, cameraSettleTime)); // Плавное исчезновение
             yield return new WaitForSeconds(cameraSettleTime);
         }
 
@@ -107,19 +115,40 @@ public class WorldItemInspect : MonoBehaviour
 
         while (!closed) yield return null;
 
-        // Камера возвращается к игроку — только теперь, после закрытия текста
+        // Камера возвращается к игроку, а игрок плавно появляется
         if (SmoothCamera2D.Instance != null)
         {
             SmoothCamera2D.Instance.ExitFocusZoom();
+            StartCoroutine(FadePlayerAlpha(1f, cameraSettleTime)); // Плавное появление
             yield return new WaitForSeconds(cameraSettleTime);
         }
 
         if (player != null)
         {
-
             player.isMovementLocked = false;
         }
         isInspecting = false;
+    }
+
+    /// <summary>Корутина для плавного изменения прозрачности игрока</summary>
+    private IEnumerator FadePlayerAlpha(float targetAlpha, float duration)
+    {
+        if (playerSprite == null) yield break;
+
+        Color startColor = playerSprite.color;
+        float startAlpha = startColor.a;
+        float timeElapsed = 0f;
+
+        while (timeElapsed < duration)
+        {
+            timeElapsed += Time.deltaTime;
+            float newAlpha = Mathf.Lerp(startAlpha, targetAlpha, timeElapsed / duration);
+            playerSprite.color = new Color(startColor.r, startColor.g, startColor.b, newAlpha);
+            yield return null;
+        }
+
+        // Гарантируем точное финальное значение
+        playerSprite.color = new Color(startColor.r, startColor.g, startColor.b, targetAlpha);
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
@@ -134,14 +163,22 @@ public class WorldItemInspect : MonoBehaviour
 
         if (isInspecting)
         {
-            StopAllCoroutines();
+            StopAllCoroutines(); // Остановит и осмотр, и корутину фейда, если она работала
             isInspecting = false;
+
             if (ItemInspectUI.Instance != null) ItemInspectUI.Instance.Hide();
             if (SmoothCamera2D.Instance != null) SmoothCamera2D.Instance.ExitFocusZoom();
+
             if (player != null)
             {
-
                 player.isMovementLocked = false;
+
+                // Моментально возвращаем видимость, если игрок ушел (или его толкнули) во время осмотра
+                if (playerSprite != null)
+                {
+                    Color c = playerSprite.color;
+                    playerSprite.color = new Color(c.r, c.g, c.b, 1f);
+                }
             }
         }
     }

@@ -536,7 +536,7 @@ MonoBehaviour:
   - {fileID: -8038976213705442086, guid: 53c00fee1ff902f488853892c6aeb975, type: 3}
   - {fileID: -30749221642623036, guid: 7a8e1da1d818c4947b4b9515dfb6c677, type: 3}
   frameRate: 0.05
-  sceneToLoad: _Recovery/0 (20)
+  sceneToLoad: _Recovery/0 (24)
   minLoadingTime: 0.5
 --- !u!114 &1236817564
 MonoBehaviour:

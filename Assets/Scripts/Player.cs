@@ -93,6 +93,12 @@ public class Player : MonoBehaviour
     [SerializeField] private float uiAnimationSpeed = 12f;
     public float fadeSpeed = 5f;
 
+    [Header("Анимация иконки предмета")]
+    [SerializeField] private float iconAnimDuration = 0.25f;
+    [SerializeField] private float iconStartScale = 0.3f;
+    [SerializeField] private float iconTargetScale = 1.0f;
+    private Coroutine[] _iconAnimCoroutines;
+
     private Vector2[] _slotOriginalPositions;
 
     [Header("System")]
@@ -158,7 +164,7 @@ public class Player : MonoBehaviour
 
     // ── Инвентарь ──
     private ItemData[] _inventoryData;
-    private int _selectedSlotIndex;
+    private int _selectedSlotIndex = -1; // -1 означает, что ни один слот изначально не выбран
 
     // ── Взаимодействие ──
     private readonly List<ItemPickup> _itemsNearby = new List<ItemPickup>(10);
@@ -259,6 +265,11 @@ public class Player : MonoBehaviour
     {
         int slotCount = slotBackgrounds?.Length ?? 4;
         _inventoryData = new ItemData[slotCount];
+
+        if (slotIcons != null)
+        {
+            _iconAnimCoroutines = new Coroutine[slotIcons.Length];
+        }
     }
 
     private void InitializeStamina()
@@ -269,17 +280,22 @@ public class Player : MonoBehaviour
 
     private void Start()
     {
-        _slotOriginalPositions = new Vector2[slotBackgrounds.Length];
-        for (int i = 0; i < slotBackgrounds.Length; i++)
+        if (slotBackgrounds != null && slotBackgrounds.Length > 0)
         {
-            if (slotBackgrounds[i] != null)
+            _slotOriginalPositions = new Vector2[slotBackgrounds.Length];
+            for (int i = 0; i < slotBackgrounds.Length; i++)
             {
-                _slotOriginalPositions[i] = slotBackgrounds[i].rectTransform.anchoredPosition;
+                if (slotBackgrounds[i] != null)
+                {
+                    _slotOriginalPositions[i] = slotBackgrounds[i].rectTransform.anchoredPosition;
+                }
             }
         }
 
-        SelectSlot(0);
+        // Изначально ни один слот не выбран
+        _selectedSlotIndex = -1;
         ResetSlotTimer();
+        UpdateAllSlotsVisuals();
         RefreshInventoryUI();
 
         if (pauseMenuUI != null) pauseMenuUI.SetActive(false);
@@ -391,7 +407,8 @@ public class Player : MonoBehaviour
             Vector2 targetPos = _slotOriginalPositions[i];
             float targetScale = 1f;
 
-            if (!_isIdleMode)
+            // Раздвигаем и масштабируем слоты только когда выбран какой-то конкретный слот
+            if (!_isIdleMode && _selectedSlotIndex >= 0)
             {
                 if (i == _selectedSlotIndex)
                 {
@@ -476,6 +493,17 @@ public class Player : MonoBehaviour
         UpdateHeldItemSprites(GetCurrentSelectedItem());
     }
 
+    public void SetPosition(Vector3 position)
+    {
+        transform.position = position;
+        if (_rb != null)
+        {
+            _rb.position = position;
+            _rb.linearVelocity = Vector2.zero;
+            _rb.WakeUp();
+        }
+    }
+
     public void OnGamePaused()
     {
         if (pauseMenuUI != null) pauseMenuUI.SetActive(true);
@@ -522,8 +550,7 @@ public class Player : MonoBehaviour
             ItemData item = _inventoryData[i];
             if (item == null || !item.isTapeRecorder || !item.isPlaying) continue;
 
-            if (_tapeRecorderAudioSource != null &&
-                _tapeRecorderAudioSource.isPlaying)
+            if (_tapeRecorderAudioSource != null && _tapeRecorderAudioSource.isPlaying)
                 _tapeRecorderAudioSource.Pause();
             return;
         }
@@ -577,10 +604,7 @@ public class Player : MonoBehaviour
         _moveInput = new Vector2(x, y).normalized;
     }
 
-    private void UpdateKeyList(
-        UnityEngine.InputSystem.Controls.KeyControl keyControl,
-        Key keyData,
-        List<Key> list)
+    private void UpdateKeyList(UnityEngine.InputSystem.Controls.KeyControl keyControl, Key keyData, List<Key> list)
     {
         if (keyControl.isPressed && !list.Contains(keyData))
             list.Add(keyData);
@@ -597,8 +621,7 @@ public class Player : MonoBehaviour
 
     private void UpdateRunning()
     {
-        bool runAttempt = _keyboard.leftShiftKey.isPressed ||
-                          _keyboard.rightShiftKey.isPressed;
+        bool runAttempt = _keyboard.leftShiftKey.isPressed || _keyboard.rightShiftKey.isPressed;
 
         if (_isInBox && runAttempt && IsMoving)
         {
@@ -619,6 +642,32 @@ public class Player : MonoBehaviour
         _isRunning = runAttempt && IsMoving && !_isExhausted && !_isInBox && !_isCrouching;
     }
 
+    private void UpdateStamina(bool isRunning, bool isMoving, float dt)
+    {
+        if (isRunning && isMoving)
+        {
+            _currentStamina = Mathf.Max(0f, _currentStamina - staminaDrainRate * dt);
+            _rechargeTimer = staminaRechargeDelay;
+        }
+        else
+        {
+            if (_rechargeTimer > 0f)
+            {
+                _rechargeTimer -= dt;
+            }
+            else if (_currentStamina < maxStamina)
+            {
+                _currentStamina = Mathf.Min(maxStamina, _currentStamina + staminaRechargeRate * dt);
+            }
+        }
+
+        if (staminaBar != null && Mathf.Abs(_currentStamina - _lastStaminaUI) > 0.01f)
+        {
+            staminaBar.SetStamina(_currentStamina, maxStamina);
+            _lastStaminaUI = _currentStamina;
+        }
+    }
+
     private void StopMovement()
     {
         _isRunning = false;
@@ -630,9 +679,7 @@ public class Player : MonoBehaviour
 
     public ItemData GetInventorySlot(int index)
     {
-        return (index >= 0 && index < _inventoryData.Length)
-            ? _inventoryData[index]
-            : null;
+        return (index >= 0 && index < _inventoryData.Length) ? _inventoryData[index] : null;
     }
 
     public bool HasFreeSlot()
@@ -649,7 +696,9 @@ public class Player : MonoBehaviour
         {
             if (_inventoryData[i] != null) continue;
             _inventoryData[i] = item;
-            UpdateSlotIcon(i);
+
+            UpdateSlotIcon(i, animate: true);
+
             if (i == _selectedSlotIndex)
             {
                 UpdateHeldItemSprites(item);
@@ -663,17 +712,38 @@ public class Player : MonoBehaviour
 
     public bool RemoveItemFromInventory(int index)
     {
-        if (index < 0 || index >= _inventoryData.Length ||
-            _inventoryData[index] == null) return false;
+        ItemData data = GetInventorySlot(index);
+        if (index < 0 || index >= _inventoryData.Length || data == null) return false;
 
         _inventoryData[index] = null;
-        UpdateSlotIcon(index);
 
         if (index == _selectedSlotIndex)
         {
             UpdateHeldItemSprites(null);
             if (minimapUI != null)
                 minimapUI.OnInventorySelectionChanged(null);
+        }
+
+        if (slotNames != null && index < slotNames.Length && slotNames[index] != null)
+        {
+            slotNames[index].enabled = false;
+            slotNames[index].text = "";
+        }
+
+        if (_iconAnimCoroutines != null && _iconAnimCoroutines[index] != null)
+        {
+            StopCoroutine(_iconAnimCoroutines[index]);
+            _iconAnimCoroutines[index] = null;
+        }
+
+        if (gameObject.activeInHierarchy && slotIcons != null && index < slotIcons.Length && slotIcons[index] != null && slotIcons[index].enabled)
+        {
+            _iconAnimCoroutines[index] = StartCoroutine(AnimateItemIconDisappear(index));
+        }
+        else if (slotIcons != null && index < slotIcons.Length && slotIcons[index] != null)
+        {
+            slotIcons[index].enabled = false;
+            slotIcons[index].sprite = null;
         }
 
         return true;
@@ -691,8 +761,7 @@ public class Player : MonoBehaviour
 
     private void EatItem(ItemData item, int slotIndex)
     {
-        if (slotIndex < 0 || slotIndex >= _inventoryData.Length ||
-            _inventoryData[slotIndex] != item)
+        if (slotIndex < 0 || slotIndex >= _inventoryData.Length || _inventoryData[slotIndex] != item)
         {
             slotIndex = -1;
             for (int i = 0; i < _inventoryData.Length; i++)
@@ -720,6 +789,22 @@ public class Player : MonoBehaviour
         ApplySpeedBoost(item.speedBoostMultiplier, item.speedBoostDuration);
     }
 
+    private void FillStaminaSmoothly()
+    {
+        if (_quickStaminaFillCoroutine != null) StopCoroutine(_quickStaminaFillCoroutine);
+        _quickStaminaFillCoroutine = StartCoroutine(QuickFillStaminaRoutine());
+    }
+
+    private IEnumerator QuickFillStaminaRoutine()
+    {
+        while (_currentStamina < maxStamina)
+        {
+            _currentStamina = Mathf.Min(maxStamina, _currentStamina + quickStaminaFillRate * Time.deltaTime);
+            if (staminaBar) staminaBar.SetStamina(_currentStamina, maxStamina);
+            yield return null;
+        }
+    }
+
     public void ApplySpeedBoost(float multiplier, float duration)
     {
         if (_speedBoostCoroutine != null) StopCoroutine(_speedBoostCoroutine);
@@ -734,14 +819,19 @@ public class Player : MonoBehaviour
         _speedBoostCoroutine = null;
     }
 
-    private void UpdateSlotIcon(int index)
+    private void UpdateSlotIcon(int index, bool animate = false)
     {
-        if (index < 0 || index >= slotIcons.Length ||
-            slotIcons[index] == null) return;
+        if (index < 0 || index >= slotIcons.Length || slotIcons[index] == null) return;
 
         ItemData data = _inventoryData[index];
         Image icon = slotIcons[index];
         icon.enabled = data != null;
+
+        if (_iconAnimCoroutines != null && _iconAnimCoroutines[index] != null)
+        {
+            StopCoroutine(_iconAnimCoroutines[index]);
+            _iconAnimCoroutines[index] = null;
+        }
 
         if (data != null)
         {
@@ -749,8 +839,7 @@ public class Player : MonoBehaviour
             {
                 if (data.isPlaying && data.playingSprite != null)
                     icon.sprite = data.playingSprite;
-                else if (data.insertedCassette != null &&
-                         data.withCassetteSprite != null)
+                else if (data.insertedCassette != null && data.withCassetteSprite != null)
                     icon.sprite = data.withCassetteSprite;
                 else if (data.emptySprite != null)
                     icon.sprite = data.emptySprite;
@@ -761,37 +850,120 @@ public class Player : MonoBehaviour
             {
                 icon.sprite = data.icon;
             }
-            icon.color = Color.white;
+
+            if (animate && gameObject.activeInHierarchy)
+            {
+                _iconAnimCoroutines[index] = StartCoroutine(AnimateItemIconAppear(index));
+            }
+            else
+            {
+                icon.color = Color.white;
+                icon.rectTransform.localScale = Vector3.one * iconTargetScale;
+            }
         }
         else
         {
             icon.sprite = null;
             icon.color = Color.clear;
+            icon.rectTransform.localScale = Vector3.one * iconTargetScale;
         }
 
-        if (slotNames != null && index < slotNames.Length &&
-            slotNames[index] != null)
+        if (slotNames != null && index < slotNames.Length && slotNames[index] != null)
         {
-            slotNames[index].enabled =
-                data != null && !string.IsNullOrEmpty(data.displayName);
+            slotNames[index].enabled = data != null && !string.IsNullOrEmpty(data.displayName);
             slotNames[index].text = data?.displayName ?? "";
-            bool isSelected = index == _selectedSlotIndex && !_isIdleMode;
-            slotNames[index].color =
-                isSelected ? selectedTextColor : normalTextColor;
+
+            bool isSelected = index == _selectedSlotIndex && _selectedSlotIndex >= 0 && !_isIdleMode;
+            slotNames[index].color = isSelected ? selectedTextColor : normalTextColor;
         }
+    }
+
+    private IEnumerator AnimateItemIconAppear(int index)
+    {
+        if (index < 0 || index >= slotIcons.Length || slotIcons[index] == null) yield break;
+
+        Image icon = slotIcons[index];
+        RectTransform rect = icon.rectTransform;
+
+        float elapsed = 0f;
+
+        Color startColor = Color.white;
+        startColor.a = 0f;
+        icon.color = startColor;
+        rect.localScale = Vector3.one * iconStartScale;
+
+        while (elapsed < iconAnimDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / iconAnimDuration);
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+
+            Color c = Color.white;
+            c.a = Mathf.Lerp(0f, 1f, smoothT);
+            icon.color = c;
+
+            float currentScale = Mathf.Lerp(iconStartScale, iconTargetScale, smoothT);
+            rect.localScale = Vector3.one * currentScale;
+
+            yield return null;
+        }
+
+        icon.color = Color.white;
+        rect.localScale = Vector3.one * iconTargetScale;
+        _iconAnimCoroutines[index] = null;
+    }
+
+    private IEnumerator AnimateItemIconDisappear(int index)
+    {
+        if (index < 0 || index >= slotIcons.Length || slotIcons[index] == null) yield break;
+
+        Image icon = slotIcons[index];
+        RectTransform rect = icon.rectTransform;
+
+        float elapsed = 0f;
+        Color startColor = icon.color;
+        float startAlpha = startColor.a;
+        float startScale = rect.localScale.x;
+
+        while (elapsed < iconAnimDuration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(elapsed / iconAnimDuration);
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+
+            Color c = startColor;
+            c.a = Mathf.Lerp(startAlpha, 0f, smoothT);
+            icon.color = c;
+
+            float currentScale = Mathf.Lerp(startScale, iconStartScale, smoothT);
+            rect.localScale = Vector3.one * currentScale;
+
+            yield return null;
+        }
+
+        icon.enabled = false;
+        icon.sprite = null;
+        icon.color = Color.clear;
+        rect.localScale = Vector3.one * iconTargetScale;
+        _iconAnimCoroutines[index] = null;
     }
 
     private void RefreshInventoryUI()
     {
         for (int i = 0; i < slotIcons.Length; i++)
-            UpdateSlotIcon(i);
+            UpdateSlotIcon(i, animate: false);
     }
 
     public void UpdateHeldItemSprites(ItemData item)
     {
         if (_isInBox) return;
-
         SetPlayerSprites(item?.overridePlayerSprites ?? defaultSprites);
+    }
+
+    private void SetPlayerSprites(PlayerSprites sprites)
+    {
+        if (sprites != null)
+            _currentSprites = sprites;
     }
 
     private void ResetSlotTimer()
@@ -809,6 +981,12 @@ public class Player : MonoBehaviour
     private IEnumerator FadeToIdleAnimation()
     {
         _isIdleMode = true;
+        if (_selectedSlotIndex < 0 || _selectedSlotIndex >= slotBackgrounds.Length)
+        {
+            UpdateAllSlotsVisuals();
+            yield break;
+        }
+
         Image targetBg = slotBackgrounds[_selectedSlotIndex];
         if (!targetBg) yield break;
 
@@ -836,21 +1014,39 @@ public class Player : MonoBehaviour
         for (int i = 0; i < slotBackgrounds.Length; i++)
         {
             if (!slotBackgrounds[i]) continue;
-            bool isSelected = !_isIdleMode && i == _selectedSlotIndex;
-            slotBackgrounds[i].sprite =
-                isSelected ? selectedSlotSprite : normalSlotSprite;
+            bool isSelected = !_isIdleMode && _selectedSlotIndex >= 0 && i == _selectedSlotIndex;
+            slotBackgrounds[i].sprite = isSelected ? selectedSlotSprite : normalSlotSprite;
 
-            if (slotNames != null && i < slotNames.Length &&
-                slotNames[i] != null)
-                slotNames[i].color =
-                    isSelected ? selectedTextColor : normalTextColor;
+            if (slotNames != null && i < slotNames.Length && slotNames[i] != null)
+                slotNames[i].color = isSelected ? selectedTextColor : normalTextColor;
         }
+    }
+
+    public void DeselectSlot()
+    {
+        if (_selectedSlotIndex == -1) return;
+
+        if (_isInBox) ExitBox();
+
+        _selectedSlotIndex = -1;
+        ResetSlotTimer();
+        UpdateAllSlotsVisuals();
+
+        UpdateHeldItemSprites(null);
+
+        if (minimapUI != null)
+            minimapUI.OnInventorySelectionChanged(null);
     }
 
     private void SelectSlot(int index)
     {
-        if (index < 0 || index >= _inventoryData.Length ||
-            _selectedSlotIndex == index) return;
+        if (index < 0 || index >= _inventoryData.Length) return;
+
+        if (_selectedSlotIndex == index)
+        {
+            DeselectSlot();
+            return;
+        }
 
         if (_isInBox) ExitBox();
 
@@ -962,10 +1158,7 @@ public class Player : MonoBehaviour
         ItemData currentItem = GetCurrentSelectedItem();
         if (currentItem == null || !currentItem.isTapeRecorder) return;
 
-        if (currentItem.insertedCassette == null)
-        {
-            return;
-        }
+        if (currentItem.insertedCassette == null) return;
 
         if (currentItem.isPlaying)
         {
@@ -980,7 +1173,7 @@ public class Player : MonoBehaviour
             currentItem.isPlaying = true;
         }
 
-        UpdateSlotIcon(_selectedSlotIndex);
+        UpdateSlotIcon(_selectedSlotIndex, animate: false);
     }
 
     private void TryPickupNearestItem()
@@ -1005,9 +1198,22 @@ public class Player : MonoBehaviour
     {
         if (item.isPickedUp || item.itemData == null) return;
 
+        // Проверяем, был ли инвентарь полностью пустым до подбора предмета
+        bool wasInventoryEmpty = true;
+        for (int i = 0; i < _inventoryData.Length; i++)
+        {
+            if (_inventoryData[i] != null)
+            {
+                wasInventoryEmpty = false;
+                break;
+            }
+        }
+
         int freeIndex = -1;
         for (int i = 0; i < _inventoryData.Length; i++)
+        {
             if (_inventoryData[i] == null) { freeIndex = i; break; }
+        }
 
         if (freeIndex == -1) return;
 
@@ -1016,8 +1222,7 @@ public class Player : MonoBehaviour
             var tr = item.GetComponent<TapeRecorderWorld>();
             if (tr != null)
             {
-                if (item.itemData.isPlaying &&
-                    item.itemData.insertedCassette != null)
+                if (item.itemData.isPlaying && item.itemData.insertedCassette != null)
                 {
                     float pt = tr.GetPlaybackTime();
                     _tapeRecorderAudioSource.clip = item.itemData.insertedCassette.cassetteTape;
@@ -1035,10 +1240,24 @@ public class Player : MonoBehaviour
         item.itemData.worldInstance = item.gameObject;
         item.gameObject.SetActive(false);
         _itemsNearby.Remove(item);
-        UpdateSlotIcon(freeIndex);
 
-        if (freeIndex == _selectedSlotIndex)
-            UpdateHeldItemSprites(_inventoryData[freeIndex]);
+        UpdateSlotIcon(freeIndex, animate: true);
+
+        if (wasInventoryEmpty)
+        {
+            // Если инвентарь был пуст, автоматически делаем этот слот активным
+            SelectSlot(freeIndex);
+        }
+        else
+        {
+            // Стандартное поведение, если инвентарь не был пуст
+            if (freeIndex == _selectedSlotIndex)
+            {
+                UpdateHeldItemSprites(_inventoryData[freeIndex]);
+                if (minimapUI != null)
+                    minimapUI.OnInventorySelectionChanged(_inventoryData[freeIndex]);
+            }
+        }
 
         _interactionCooldown = 0.2f;
     }
@@ -1048,20 +1267,26 @@ public class Player : MonoBehaviour
         ItemData item = GetCurrentSelectedItem();
         if (item == null) return;
 
-        if (item.isBoard && _hidingSpotInRange != null &&
-            _hidingSpotInRange.IsBarricaded)
+        if (item.isBoard && _hidingSpotInRange != null && _hidingSpotInRange.IsBarricaded)
         {
             return;
         }
 
-        Vector3 dropPos = CalculateDropPosition();
-        bool wasPlaying = false;
-        float playbackTime = 0f;
+        Vector3 dropPos = dropPoint ? dropPoint.position : transform.position;
+        
+        // Выбрасываем предмет в сторону, куда смотрит игрок
+        Vector2 dropDirection = _lastMoveDir.normalized;
+        if (dropDirection == Vector2.zero)
+        {
+            dropDirection = Vector2.down; // Запасное направление, если игрок ещё ни разу не двигался
+        }
 
+        // Убираем случайный разброс, оставляем только направление взгляда * дальность броска
+        dropPos += (Vector3)(dropDirection * dropSpread);
+
+        // Если это диктофон и он играет, просто запускаем плавное затухание звука
         if (item.isTapeRecorder && item.isPlaying)
         {
-            playbackTime = _tapeRecorderAudioSource.time;
-            wasPlaying = true;
             StartCoroutine(FadeOutInventoryTapeRecorder());
         }
 
@@ -1070,19 +1295,6 @@ public class Player : MonoBehaviour
             item.worldInstance.transform.position = dropPos;
             item.worldInstance.SetActive(true);
             item.worldInstance.GetComponent<ItemPickup>()?.ResetPickup();
-
-            if (item.hasDirectionalSprites)
-            {
-                var sr = item.worldInstance.GetComponent<SpriteRenderer>();
-                if (sr != null) sr.sprite = GetDirectionalSprite(item);
-            }
-
-            if (item.isTapeRecorder && wasPlaying)
-            {
-                var tr = item.worldInstance.GetComponent<TapeRecorderWorld>();
-                if (tr != null)
-                    StartCoroutine(RestoreTapeRecorderPlayback(tr, playbackTime));
-            }
             item.worldInstance = null;
         }
         else if (item.customPrefab)
@@ -1090,257 +1302,10 @@ public class Player : MonoBehaviour
             GameObject dropped = Instantiate(item.customPrefab, dropPos, Quaternion.identity);
             var pickup = dropped.GetComponent<ItemPickup>();
             if (pickup != null) { pickup.Init(item); pickup.isPickedUp = false; }
-
-            if (item.hasDirectionalSprites)
-            {
-                var sr = dropped.GetComponent<SpriteRenderer>();
-                if (sr != null) sr.sprite = GetDirectionalSprite(item);
-            }
-
-            if (item.isTapeRecorder)
-            {
-                var tr = dropped.GetComponent<TapeRecorderWorld>();
-                if (tr != null)
-                {
-                    tr.tapeRecorderData = item;
-                    if (wasPlaying)
-                        StartCoroutine(RestoreTapeRecorderPlayback(tr, playbackTime));
-                }
-            }
             item.worldInstance = dropped;
         }
 
         RemoveItemFromInventory(_selectedSlotIndex);
-    }
-
-    private Vector3 CalculateDropPosition()
-    {
-        Vector3 basePos = dropPoint ? dropPoint.position : transform.position;
-        Vector2 randomDir = Random.insideUnitCircle;
-        if (randomDir.sqrMagnitude < 0.3f)
-            randomDir = Random.insideUnitCircle.normalized * 0.5f;
-
-        return basePos
-            + new Vector3(_lastMoveDir.x * 0.5f, _lastMoveDir.y * 0.5f, 0f)
-            + new Vector3(randomDir.x * dropSpread, randomDir.y * dropSpread, 0f);
-    }
-
-    private Sprite GetDirectionalSprite(ItemData item)
-    {
-        Vector2 dir = _lastMoveDir;
-
-        if (dir.sqrMagnitude < 0.01f)
-            return item.spriteDown != null ? item.spriteDown : item.worldSprite;
-
-        float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
-        if (angle < 0) angle += 360f;
-
-        Sprite result;
-
-        if (angle >= 337.5f || angle < 22.5f)
-            result = item.spriteRight;
-        else if (angle < 67.5f)
-            result = item.spriteUpRight;
-        else if (angle < 112.5f)
-            result = item.spriteUp;
-        else if (angle < 157.5f)
-            result = item.spriteUpLeft;
-        else if (angle < 202.5f)
-            result = item.spriteLeft;
-        else if (angle < 247.5f)
-            result = item.spriteDownLeft;
-        else if (angle < 292.5f)
-            result = item.spriteDown;
-        else
-            result = item.spriteDownRight;
-
-        return result != null ? result : item.worldSprite;
-    }
-
-    private void UpdateStamina(bool shouldDrain, bool isMoving, float dt)
-    {
-        if (shouldDrain)
-        {
-            _rechargeTimer = staminaRechargeDelay;
-            _currentStamina = Mathf.Max(0f, _currentStamina - staminaDrainRate * dt);
-        }
-        else
-        {
-            _rechargeTimer = isMoving
-                ? _rechargeTimer - dt
-                : Mathf.Max(0f, _rechargeTimer - dt);
-
-            if (_rechargeTimer <= 0f)
-                _currentStamina = Mathf.MoveTowards(
-                    _currentStamina, maxStamina, quickStaminaFillRate * dt);
-        }
-
-        if (staminaBar && Mathf.Abs(_currentStamina - _lastStaminaUI) > 0.1f)
-        {
-            staminaBar.SetStamina(_currentStamina, maxStamina);
-            _lastStaminaUI = _currentStamina;
-        }
-    }
-
-    public void SetStamina(float stamina)
-    {
-        _currentStamina = Mathf.Clamp(stamina, 0f, maxStamina);
-        if (staminaBar) staminaBar.SetStamina(_currentStamina, maxStamina);
-    }
-
-    public void SetPosition(Vector3 position)
-    {
-        transform.position = position;
-        if (_rb != null)
-        {
-            _rb.position = position;
-            _rb.linearVelocity = Vector2.zero;
-        }
-    }
-
-    public void FillStaminaSmoothly()
-    {
-        if (_quickStaminaFillCoroutine != null) StopCoroutine(_quickStaminaFillCoroutine);
-        _quickStaminaFillCoroutine = StartCoroutine(QuickStaminaFillRoutine());
-    }
-
-    private IEnumerator QuickStaminaFillRoutine()
-    {
-        while (_currentStamina < maxStamina)
-        {
-            _currentStamina = Mathf.MoveTowards(_currentStamina, maxStamina, quickStaminaFillRate * Time.deltaTime);
-
-            if (staminaBar)
-            {
-                staminaBar.SetStamina(_currentStamina, maxStamina);
-                _lastStaminaUI = _currentStamina;
-            }
-
-            yield return null;
-        }
-
-        _currentStamina = maxStamina;
-        if (staminaBar) staminaBar.SetStamina(_currentStamina, maxStamina);
-        _lastStaminaUI = _currentStamina;
-        _quickStaminaFillCoroutine = null;
-    }
-
-    private SurfaceType DetectCurrentSurface()
-    {
-        Collider2D[] hits = Physics2D.OverlapPointAll(transform.position, surfaceLayerMask);
-        foreach (var hit in hits)
-        {
-            if (hit.TryGetComponent<GroundSurface>(out var surface))
-            {
-                return surface.surfaceType;
-            }
-        }
-        return defaultSurface;
-    }
-
-    private SurfaceAudioGroup GetAudioGroup(SurfaceType type)
-    {
-        for (int i = 0; i < surfaceAudioGroups.Count; i++)
-        {
-            if (surfaceAudioGroups[i].surfaceType == type)
-                return surfaceAudioGroups[i];
-        }
-
-        for (int i = 0; i < surfaceAudioGroups.Count; i++)
-        {
-            if (surfaceAudioGroups[i].surfaceType == defaultSurface)
-                return surfaceAudioGroups[i];
-        }
-
-        return default;
-    }
-
-    private void HandleFootsteps(float dt)
-    {
-        _stepTimer -= dt;
-        if (_stepTimer > 0) return;
-
-        SurfaceType activeSurface = DetectCurrentSurface();
-        SurfaceAudioGroup group = GetAudioGroup(activeSurface);
-
-        AudioClip[] currentSounds = null;
-        float currentVolume = walkVolume;
-
-        if (_isCrouching)
-        {
-            currentSounds = group.crouchSounds;
-            _stepTimer = stepIntervalCrouch;
-            currentVolume = crouchVolume;
-        }
-        else if (_isRunning)
-        {
-            currentSounds = group.runSounds;
-            _stepTimer = stepIntervalRun;
-            currentVolume = runVolume;
-        }
-        else
-        {
-            currentSounds = group.walkSounds;
-            _stepTimer = stepIntervalWalk;
-            currentVolume = walkVolume;
-        }
-
-        if ((currentSounds == null || currentSounds.Length == 0) && activeSurface != defaultSurface)
-        {
-            SurfaceAudioGroup defaultGroup = GetAudioGroup(defaultSurface);
-            currentSounds = _isCrouching ? defaultGroup.crouchSounds : (_isRunning ? defaultGroup.runSounds : defaultGroup.walkSounds);
-        }
-
-        if (currentSounds != null && currentSounds.Length > 0)
-        {
-            _audioSource.Stop();
-            _audioSource.pitch = Random.Range(0.9f, 1.1f);
-            AudioClip clipToPlay = currentSounds[Random.Range(0, currentSounds.Length)];
-            _audioSource.PlayOneShot(clipToPlay, currentVolume);
-        }
-    }
-
-    private IEnumerator FadeOutInventoryTapeRecorder()
-    {
-        float duration = 0.15f;
-        float startVol = _tapeRecorderAudioSource.volume;
-        float elapsed = 0f;
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            _tapeRecorderAudioSource.volume =
-                Mathf.Lerp(startVol, 0f, elapsed / duration);
-            yield return null;
-        }
-
-        _tapeRecorderAudioSource.Stop();
-        _tapeRecorderAudioSource.volume = inventoryTapeRecorderVolume;
-    }
-
-    private IEnumerator RestoreTapeRecorderPlayback(
-        TapeRecorderWorld tr, float playbackTime)
-    {
-        yield return null;
-        if (tr.tapeRecorderData?.insertedCassette == null) yield break;
-
-        var source = tr.GetComponent<AudioSource>();
-        if (source == null) yield break;
-
-        source.clip = tr.tapeRecorderData.insertedCassette.cassetteTape;
-        source.time = playbackTime;
-        source.volume = 0f;
-        source.Play();
-
-        float duration = 0.15f;
-        float elapsed = 0f;
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            source.volume = Mathf.Lerp(0f, 1f, elapsed / duration);
-            yield return null;
-        }
-        source.volume = 1f;
     }
 
     private void UpdateSprite(float x, float y)
@@ -1395,15 +1360,126 @@ public class Player : MonoBehaviour
         return _currentSprites.crouchDown;
     }
 
-    private void UpdateSortingOrder()
+    private void HandleFootsteps(float dt)
     {
-        _sr.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100);
+        _stepTimer -= dt;
+        if (_stepTimer > 0) return;
+
+        SurfaceType activeSurface = DetectCurrentSurface();
+        SurfaceAudioGroup group = GetAudioGroup(activeSurface);
+
+        AudioClip[] currentSounds = null;
+        float currentVolume = walkVolume;
+
+        if (_isCrouching)
+        {
+            currentSounds = group.crouchSounds;
+            _stepTimer = stepIntervalCrouch;
+            currentVolume = crouchVolume;
+        }
+        else if (_isRunning)
+        {
+            currentSounds = group.runSounds;
+            _stepTimer = stepIntervalRun;
+            currentVolume = runVolume;
+        }
+        else
+        {
+            currentSounds = group.walkSounds;
+            _stepTimer = stepIntervalWalk;
+            currentVolume = walkVolume;
+        }
+
+        if ((currentSounds == null || currentSounds.Length == 0) && activeSurface != defaultSurface)
+        {
+            SurfaceAudioGroup defaultGroup = GetAudioGroup(defaultSurface);
+            currentSounds = _isCrouching ? defaultGroup.crouchSounds : (_isRunning ? defaultGroup.runSounds : defaultGroup.walkSounds);
+        }
+
+        if (currentSounds != null && currentSounds.Length > 0)
+        {
+            _audioSource.Stop();
+            _audioSource.pitch = Random.Range(0.9f, 1.1f);
+            AudioClip clipToPlay = currentSounds[Random.Range(0, currentSounds.Length)];
+            _audioSource.PlayOneShot(clipToPlay, currentVolume);
+        }
     }
 
-    public void SetPlayerSprites(PlayerSprites newSprites)
+    private SurfaceType DetectCurrentSurface()
     {
-        _currentSprites = newSprites;
-        UpdateSprite(_lastMoveDir.x, _lastMoveDir.y);
+        Collider2D[] hits = Physics2D.OverlapPointAll(transform.position, surfaceLayerMask);
+        foreach (var hit in hits)
+        {
+            if (hit.TryGetComponent<GroundSurface>(out var surface))
+            {
+                return surface.surfaceType;
+            }
+        }
+        return defaultSurface;
+    }
+
+    private SurfaceAudioGroup GetAudioGroup(SurfaceType type)
+    {
+        for (int i = 0; i < surfaceAudioGroups.Count; i++)
+        {
+            if (surfaceAudioGroups[i].surfaceType == type)
+                return surfaceAudioGroups[i];
+        }
+
+        for (int i = 0; i < surfaceAudioGroups.Count; i++)
+        {
+            if (surfaceAudioGroups[i].surfaceType == defaultSurface)
+                return surfaceAudioGroups[i];
+        }
+
+        return default;
+    }
+
+    private IEnumerator FadeOutInventoryTapeRecorder()
+    {
+        float duration = 0.15f;
+        float startVol = _tapeRecorderAudioSource.volume;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            _tapeRecorderAudioSource.volume = Mathf.Lerp(startVol, 0f, elapsed / duration);
+            yield return null;
+        }
+
+        _tapeRecorderAudioSource.Stop();
+        _tapeRecorderAudioSource.volume = inventoryTapeRecorderVolume;
+    }
+
+    private IEnumerator RestoreTapeRecorderPlayback(TapeRecorderWorld tr, float playbackTime)
+    {
+        yield return null;
+        if (tr.tapeRecorderData?.insertedCassette == null) yield break;
+
+        var source = tr.GetComponent<AudioSource>();
+        if (source == null) yield break;
+
+        source.clip = tr.tapeRecorderData.insertedCassette.cassetteTape;
+        source.time = playbackTime;
+        source.volume = 0f;
+        source.Play();
+
+        float duration = 0.15f;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            source.volume = Mathf.Lerp(0f, 1f, elapsed / duration);
+            yield return null;
+        }
+        source.volume = 1f;
+    }
+
+    private void UpdateSortingOrder()
+    {
+        if (_sr != null)
+            _sr.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100);
     }
 
     public void StartDialogueState()

@@ -14,8 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ItemData
   itemId: 
   displayName: TV
-  icon: {fileID: -3578749811347107042, guid: fbe09f7a0c80fe546bc587c2ca140caa, type: 3}
-  worldSprite: {fileID: -3578749811347107042, guid: fbe09f7a0c80fe546bc587c2ca140caa, type: 3}
+  icon: {fileID: 1306421882027620176, guid: c2f6e2e86f8d637489f919e2a0c452fa, type: 3}
+  worldSprite: {fileID: 1306421882027620176, guid: c2f6e2e86f8d637489f919e2a0c452fa, type: 3}
+  hasDirectionalSprites: 0
+  spriteDown: {fileID: 0}
+  spriteDownLeft: {fileID: 0}
+  spriteLeft: {fileID: 0}
+  spriteUpLeft: {fileID: 0}
+  spriteUp: {fileID: 0}
+  spriteUpRight: {fileID: 0}
+  spriteRight: {fileID: 0}
+  spriteDownRight: {fileID: 0}
   overridePlayerSprites: {fileID: 0}
   isBinoculars: 0
   isCamera: 0
@@ -27,6 +36,9 @@ MonoBehaviour:
   isChair: 0
   isFlashlight: 0
   isTV: 1
+  isFood: 0
+  isMinimap: 0
+  minimapData: {fileID: 0}
   broadcasts:
   - {fileID: 11400000, guid: 3d17147eed0543247b7aa63d83e85466, type: 2}
   boxSprite: {fileID: 0}
@@ -37,5 +49,10 @@ MonoBehaviour:
   emptySprite: {fileID: 0}
   withCassetteSprite: {fileID: 0}
   playingSprite: {fileID: 0}
+  eatDuration: 1
+  speedBoostMultiplier: 2
+  speedBoostDuration: 10
+  staminaRestoreAmount: 0
+  eatSound: {fileID: 0}
   worldScale: {x: 1, y: 1, z: 1}
   customPrefab: {fileID: 2215726376423512347, guid: 7ccb38488771a654aa0acf0ddecaec98, type: 3}
