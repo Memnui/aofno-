@@ -27,6 +27,11 @@ public class ItemPickup : MonoBehaviour
         isPickedUp = false;
     }
 
+    public AudioClip GetPickupSound()
+    {
+        return itemData != null ? itemData.pickupSound : null;
+    }
+
     private void OnValidate()
     {
         UpdateVisuals();

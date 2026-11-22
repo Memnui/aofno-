@@ -64,7 +64,7 @@ public class Player : MonoBehaviour
     public Key interactKey = Key.E;
     public Key dropKey = Key.Q;
     public Key tapeRecorderToggleKey = Key.F;
-    public float dropSpread = 1.5f;
+    public float dropDistance = 1f;   // на каком расстоянии перед игроком появится предмет
     public float slotIdleTime = 3.0f;
 
     [Header("Inventory Data")]
@@ -110,6 +110,7 @@ public class Player : MonoBehaviour
     private SpriteRenderer _sr;
     private AudioSource _audioSource;
     private AudioSource _tapeRecorderAudioSource;
+    private AudioSource _pickupAudioSource;   // отдельный источник для звука подбора, его никто не останавливает
     private Keyboard _keyboard;
     private Collider2D _collider;
 
@@ -251,6 +252,12 @@ public class Player : MonoBehaviour
         _tapeRecorderAudioSource.loop = true;
         _tapeRecorderAudioSource.playOnAwake = false;
         _tapeRecorderAudioSource.volume = inventoryTapeRecorderVolume;
+
+        // Отдельный источник для звука подбора: его никто не останавливает
+        _pickupAudioSource = gameObject.AddComponent<AudioSource>();
+        _pickupAudioSource.spatialBlend = 0f;
+        _pickupAudioSource.playOnAwake = false;
+        _pickupAudioSource.loop = false;
     }
 
     private void InitializePhysics()
@@ -689,17 +696,42 @@ public class Player : MonoBehaviour
         return false;
     }
 
+    private bool IsInventoryEmpty()
+    {
+        for (int i = 0; i < _inventoryData.Length; i++)
+            if (_inventoryData[i] != null) return false;
+        return true;
+    }
+
+    private void PlayPickupSound(ItemData item)
+    {
+        if (item == null || item.pickupSound == null) return;
+
+        _pickupAudioSource.pitch = Random.Range(0.95f, 1.05f);
+        _pickupAudioSource.PlayOneShot(item.pickupSound, 0.8f);
+    }
+
     public bool AddItemToInventory(ItemData item)
     {
         if (item == null) return false;
+
+        bool inventoryWasEmpty = IsInventoryEmpty();
+
         for (int i = 0; i < _inventoryData.Length; i++)
         {
             if (_inventoryData[i] != null) continue;
             _inventoryData[i] = item;
 
+            PlayPickupSound(item);
+
             UpdateSlotIcon(i, animate: true);
 
-            if (i == _selectedSlotIndex)
+            if (inventoryWasEmpty)
+            {
+                _selectedSlotIndex = -1;
+                SelectSlot(i);
+            }
+            else if (i == _selectedSlotIndex)
             {
                 UpdateHeldItemSprites(item);
                 if (minimapUI != null)
@@ -1198,17 +1230,6 @@ public class Player : MonoBehaviour
     {
         if (item.isPickedUp || item.itemData == null) return;
 
-        // Проверяем, был ли инвентарь полностью пустым до подбора предмета
-        bool wasInventoryEmpty = true;
-        for (int i = 0; i < _inventoryData.Length; i++)
-        {
-            if (_inventoryData[i] != null)
-            {
-                wasInventoryEmpty = false;
-                break;
-            }
-        }
-
         int freeIndex = -1;
         for (int i = 0; i < _inventoryData.Length; i++)
         {
@@ -1216,6 +1237,9 @@ public class Player : MonoBehaviour
         }
 
         if (freeIndex == -1) return;
+
+        // Запоминаем, был ли инвентарь пустым ДО добавления предмета
+        bool inventoryWasEmpty = IsInventoryEmpty();
 
         if (item.itemData.isTapeRecorder)
         {
@@ -1241,22 +1265,22 @@ public class Player : MonoBehaviour
         item.gameObject.SetActive(false);
         _itemsNearby.Remove(item);
 
+        // Звук подбора для любого предмета
+        PlayPickupSound(item.itemData);
+
         UpdateSlotIcon(freeIndex, animate: true);
 
-        if (wasInventoryEmpty)
+        if (inventoryWasEmpty)
         {
-            // Если инвентарь был пуст, автоматически делаем этот слот активным
+            // Сбрасываем индекс, чтобы SelectSlot не снял выбор, если там был старый индекс
+            _selectedSlotIndex = -1;
             SelectSlot(freeIndex);
         }
-        else
+        else if (freeIndex == _selectedSlotIndex)
         {
-            // Стандартное поведение, если инвентарь не был пуст
-            if (freeIndex == _selectedSlotIndex)
-            {
-                UpdateHeldItemSprites(_inventoryData[freeIndex]);
-                if (minimapUI != null)
-                    minimapUI.OnInventorySelectionChanged(_inventoryData[freeIndex]);
-            }
+            UpdateHeldItemSprites(_inventoryData[freeIndex]);
+            if (minimapUI != null)
+                minimapUI.OnInventorySelectionChanged(_inventoryData[freeIndex]);
         }
 
         _interactionCooldown = 0.2f;
@@ -1268,23 +1292,14 @@ public class Player : MonoBehaviour
         if (item == null) return;
 
         if (item.isBoard && _hidingSpotInRange != null && _hidingSpotInRange.IsBarricaded)
-        {
             return;
-        }
 
-        Vector3 dropPos = dropPoint ? dropPoint.position : transform.position;
-        
-        // Выбрасываем предмет в сторону, куда смотрит игрок
-        Vector2 dropDirection = _lastMoveDir.normalized;
-        if (dropDirection == Vector2.zero)
-        {
-            dropDirection = Vector2.down; // Запасное направление, если игрок ещё ни разу не двигался
-        }
+        // Направление, куда смотрит игрок (последнее направление движения)
+        Vector2 facing = _lastMoveDir.sqrMagnitude > 0.01f ? _lastMoveDir.normalized : Vector2.down;
 
-        // Убираем случайный разброс, оставляем только направление взгляда * дальность броска
-        dropPos += (Vector3)(dropDirection * dropSpread);
+        Vector3 basePos = dropPoint ? dropPoint.position : transform.position;
+        Vector3 dropPos = basePos + (Vector3)(facing * dropDistance);
 
-        // Если это диктофон и он играет, просто запускаем плавное затухание звука
         if (item.isTapeRecorder && item.isPlaying)
         {
             StartCoroutine(FadeOutInventoryTapeRecorder());

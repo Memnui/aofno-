@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd7065ee8e157b94f8d86ccbf5accd02, type: 3}
+  m_Name: forman
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueChain
+  chainId: 
+  npcName: 
+  npcPortrait: {fileID: 0}
+  playerPortrait: {fileID: 5543025767652233760, guid: af32a86576bc5204fb9b519ff2799961, type: 3}
+  stages:
+  - conversation:
+    - isNpc: 0
+      line: "\u043A\u0430\u043A\u043E\u0435 \u0438\u043C\u044F \u043C\u0443\u0436\u0438\u043A\u0430?"
+      reveals: []
+    - isNpc: 1
+      line: "\u043D\u0435 \u043F\u043E\u043C\u043D\u044E"
+      reveals: []
+    isLastDialogue: 0
+    canRepeat: 0
+    choices: []
+  finalConversation: []

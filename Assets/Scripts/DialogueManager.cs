@@ -1,13 +1,14 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 
 public class DialogueManager : MonoBehaviour
 {
     public static DialogueManager Instance { get; private set; }
 
-    [Header("UI References (могут быть вне панели)")]
+    [Header("UI References")]
     public GameObject dialoguePanel;
     public CanvasGroup dialoguePanelCanvasGroup;
     public TextMeshProUGUI npcNameText;
@@ -21,7 +22,7 @@ public class DialogueManager : MonoBehaviour
     public Button[] choiceButtons;
     private TextMeshProUGUI[] _buttonTexts;
 
-    [Header("Деформация панели при выборе (Top/Bottom)")]
+    [Header("РљРѕРѕСЂРґРёРЅР°С‚С‹ РїР°РЅРµР»Рё РґР»СЏ РІС‹Р±РѕСЂР° (Top/Bottom)")]
     public RectTransform dialoguePanelRect;
     public float normalTop = 0f;
     public float normalBottom = 100f;
@@ -29,13 +30,21 @@ public class DialogueManager : MonoBehaviour
     public float choiceBottom = 200f;
     public float resizeSpeed = 5f;
 
-    [Header("Анимация появления/исчезновения")]
+    [Header("РЎРєРѕСЂРѕСЃС‚СЊ РїРѕСЏРІР»РµРЅРёСЏ/РёСЃС‡РµР·РЅРѕРІРµРЅРёСЏ")]
     public float fadeSpeed = 5f;
 
     [Header("Settings")]
     public float textSpeed = 0.04f;
     public float inputCooldown = 0.2f;
-    public float closeDelay = 0.3f; // Задержка перед возможностью открыть диалог снова
+    public float closeDelay = 0.3f;
+
+    [Header("РРјСЏ РёРіСЂРѕРєР°")]
+    [SerializeField] private string playerName = "РЇ";
+    [SerializeField] private string playerThoughtName = "РРіСЂРѕРє";
+
+    [Header("РћС‚Р»Р°РґРєР°")]
+    [Tooltip("РџРёСЃР°С‚СЊ РІ Console, РєР°РєРёРµ СЂРµРїР»РёРєРё РїРѕРєР°Р·С‹РІР°СЋС‚СЃСЏ Рё РєР°РєРёРµ С„Р°РєС‚С‹ РѕС‚РєСЂС‹РІР°СЋС‚СЃСЏ.")]
+    [SerializeField] private bool debugLogs = true;
 
     private DialogueChain _currentChain;
     private NPCDialogue _currentNPC;
@@ -51,7 +60,10 @@ public class DialogueManager : MonoBehaviour
     private Coroutine _typingCoroutine;
 
     private float _lastInputTime = 0f;
-    private bool _isClosing = false; // Флаг: диалог закрывается
+    private bool _isClosing = false;
+
+    // Р’СЃРµ СЂРµРїР»РёРєРё Рё РІР°СЂРёР°РЅС‚С‹ РІС‹Р±РѕСЂР° С‚РµРєСѓС‰РµРіРѕ РґРёР°Р»РѕРіР° (РґР»СЏ РїРѕРёСЃРєР° РёРјС‘РЅ)
+    private readonly List<string> _sessionLines = new List<string>();
 
     private void Awake()
     {
@@ -74,7 +86,6 @@ public class DialogueManager : MonoBehaviour
         if (dialoguePanelCanvasGroup != null) dialoguePanelCanvasGroup.alpha = 0f;
     }
 
-    // Метод для проверки извне (для NPC)
     public bool IsClosing()
     {
         return _isClosing;
@@ -99,7 +110,8 @@ public class DialogueManager : MonoBehaviour
 
     public void StartDialogue(DialogueChain chain, NPCDialogue npc)
     {
-        // БЛОКИРОВКА: Если диалог закрывается, игнорируем
+        if (debugLogs) Debug.Log($"[Dialogue] StartDialogue: chain='{(chain != null ? chain.name : "null")}', closing={_isClosing}");
+
         if (_isClosing) return;
 
         _currentNPC = npc;
@@ -109,6 +121,10 @@ public class DialogueManager : MonoBehaviour
         _isShowingResult = false;
         _isTyping = false;
         _isChoiceActive = false;
+        _pendingNextChain = null;
+        _sessionLines.Clear();
+
+        _lastInputTime = Time.time;
 
         if (dialoguePanel != null) dialoguePanel.SetActive(true);
         if (choicePanel != null) choicePanel.SetActive(false);
@@ -122,7 +138,6 @@ public class DialogueManager : MonoBehaviour
 
     public void StartPlayerThought(DialogueChain chain)
     {
-        // БЛОКИРОВКА
         if (_isClosing || chain == null) return;
 
         _currentNPC = null;
@@ -131,12 +146,14 @@ public class DialogueManager : MonoBehaviour
         _waitingForChoice = false;
         _isShowingResult = false;
         _isChoiceActive = false;
+        _pendingNextChain = null;
+        _sessionLines.Clear();
 
         Player p = Object.FindFirstObjectByType<Player>();
         if (p != null) p.StartDialogueState();
 
         if (dialoguePanel != null) dialoguePanel.SetActive(true);
-        if (npcNameText != null) npcNameText.text = "Мысли";
+        if (npcNameText != null) npcNameText.text = playerThoughtName;
         if (npcPortraitImage != null) npcPortraitImage.sprite = chain.playerPortrait;
 
         ShowUIElements(true);
@@ -217,12 +234,40 @@ public class DialogueManager : MonoBehaviour
 
         DialogueChain.DialogueEntry currentEntry = currentConversation[_entryIndex];
         _fullCurrentLine = currentEntry.line;
+        _sessionLines.Add(_fullCurrentLine);
+
         UpdateSpeakerVisuals(currentEntry.isNpc);
+        ApplyReveals(currentEntry);
 
         if (_typingCoroutine != null) StopCoroutine(_typingCoroutine);
         _typingCoroutine = StartCoroutine(TypeLine(_fullCurrentLine));
 
         _entryIndex++;
+    }
+
+    // РћС‚РєСЂС‹РІР°РµС‚ С„Р°РєС‚С‹ Сѓ NPC, СѓРєР°Р·Р°РЅРЅС‹С… РІ СЂРµРїР»РёРєРµ
+    private void ApplyReveals(DialogueChain.DialogueEntry entry)
+    {
+        if (debugLogs)
+            Debug.Log($"[Dialogue] Р РµРїР»РёРєР°: '{entry.line}', reveals: {(entry.reveals == null ? "null" : entry.reveals.Length.ToString())}");
+
+        if (entry.reveals == null) return;
+
+        foreach (var reveal in entry.reveals)
+        {
+            if (debugLogs)
+                Debug.Log($"[Dialogue] Reveal npcId='{reveal.npcId}', factKey='{reveal.factKey}'");
+
+            if (string.IsNullOrEmpty(reveal.npcId) || string.IsNullOrEmpty(reveal.factKey)) continue;
+
+            NPCProfile target = NPCProfile.FindById(reveal.npcId);
+
+            if (debugLogs)
+                Debug.Log($"[Dialogue] NPC РЅР°Р№РґРµРЅ: {(target != null ? "РґР°" : "РЅРµС‚")}, РІСЃРµРіРѕ РІ СЃРїРёСЃРєРµ: {NPCProfile.All.Count}");
+
+            if (target != null)
+                target.Reveal(reveal.factKey);
+        }
     }
 
     private IEnumerator TypeLine(string line)
@@ -251,14 +296,11 @@ public class DialogueManager : MonoBehaviour
 
     private void HandleConversationEnd()
     {
+        if (debugLogs) Debug.Log($"[Dialogue] РљРѕРЅРµС† СЂРµРїР»РёРє, showingResult={_isShowingResult}");
+
         if (_isShowingResult)
         {
             _isShowingResult = false;
-            if (_pendingNextChain != null && _currentNPC != null)
-            {
-                _currentNPC.ChangeDialogueChain(_pendingNextChain);
-                _pendingNextChain = null;
-            }
             EndDialogue();
             return;
         }
@@ -280,6 +322,10 @@ public class DialogueManager : MonoBehaviour
     {
         _waitingForChoice = true;
         _isChoiceActive = true;
+
+        // Р’Р°СЂРёР°РЅС‚С‹ РІС‹Р±РѕСЂР° С‚РѕР¶Рµ СѓС‡Р°СЃС‚РІСѓСЋС‚ РІ РїРѕРёСЃРєРµ РёРјС‘РЅ
+        foreach (var choice in choices)
+            if (!string.IsNullOrEmpty(choice.choiceText)) _sessionLines.Add(choice.choiceText);
 
         StartCoroutine(AnimateDialoguePanel(choiceTop, choiceBottom));
 
@@ -313,18 +359,15 @@ public class DialogueManager : MonoBehaviour
 
         if (choicePanel != null) choicePanel.SetActive(false);
 
+        // РЎР»РµРґСѓСЋС‰РёР№ РґРёР°Р»РѕРі РїСЂРёРјРµРЅРёС‚СЃСЏ РѕРґРёРЅ СЂР°Р·, РїСЂРё Р·Р°РєСЂС‹С‚РёРё
+        _pendingNextChain = choice.nextChain;
+
         if (choice.resultConversation != null && choice.resultConversation.Length > 0)
         {
             _isShowingResult = true;
             _resultLines = choice.resultConversation;
             _entryIndex = 0;
-            _pendingNextChain = choice.nextChain;
             DisplayNextLine();
-        }
-        else if (choice.nextChain != null)
-        {
-            if (_currentNPC != null) _currentNPC.ChangeDialogueChain(choice.nextChain);
-            EndDialogue();
         }
         else
         {
@@ -362,40 +405,69 @@ public class DialogueManager : MonoBehaviour
 
     public void EndDialogue()
     {
+        if (_isClosing)
+        {
+            if (debugLogs) Debug.Log("[Dialogue] EndDialogue() РїСЂРѕРёРіРЅРѕСЂРёСЂРѕРІР°РЅ: Р·Р°РєСЂС‹С‚РёРµ СѓР¶Рµ РёРґС‘С‚");
+            return;
+        }
+
+        if (debugLogs) Debug.Log("[Dialogue] EndDialogue() РІС‹Р·РІР°РЅ");
         StartCoroutine(EndDialogueRoutine());
     }
 
     private IEnumerator EndDialogueRoutine()
     {
-        _isClosing = true; // БЛОКИРУЕМ НОВЫЕ ДИАЛОГИ
+        _isClosing = true;
+        if (debugLogs) Debug.Log("[Dialogue] РќР°С‡Р°С‚Рѕ Р·Р°РєСЂС‹С‚РёРµ РґРёР°Р»РѕРіР°");
 
         yield return StartCoroutine(FadeOutPanel());
 
         if (dialoguePanel != null) dialoguePanel.SetActive(false);
         ShowUIElements(false);
 
-        if (_currentNPC != null) _currentNPC.EndDialogue();
+        if (debugLogs) Debug.Log($"[Dialogue] РџР°РЅРµР»СЊ СЃРєСЂС‹С‚Р°, СЂРµРїР»РёРє РІ СЃРµСЃСЃРёРё: {_sessionLines.Count}");
+
+        // РџСЂРѕРІРµСЂРєР° РёРјС‘РЅ РїРѕ РёСЃС‚РѕСЂРёРё РґРёР°Р»РѕРіРѕРІ
+        DialogueNameRevealer.RememberDialogue(_sessionLines);
+        NPCProfile speaker = _currentNPC != null ? _currentNPC.GetComponentInParent<NPCProfile>() : null;
+        DialogueNameRevealer.ProcessHistory(speaker, debugLogs);
+        _sessionLines.Clear();
+
+        // РћРґРёРЅ РІС‹Р·РѕРІ РІ РєРѕРЅС†Рµ: Р»РёР±Рѕ РїРµСЂРµС…РѕРґ РЅР° РЅРѕРІС‹Р№ РґРёР°Р»РѕРі, Р»РёР±Рѕ РѕР±С‹С‡РЅРѕРµ Р·Р°РєСЂС‹С‚РёРµ
+        if (_currentNPC != null)
+        {
+            if (_pendingNextChain != null)
+            {
+                _currentNPC.ChangeDialogueChain(_pendingNextChain);
+                _pendingNextChain = null;
+            }
+            else
+            {
+                _currentNPC.EndDialogue();
+            }
+        }
         else
         {
             Player p = Object.FindFirstObjectByType<Player>();
             if (p != null) p.EndDialogueState();
         }
+
         _isShowingResult = false;
         _entryIndex = 0;
         _isChoiceActive = false;
 
         ResetDialoguePanel();
 
-        // ЗАДЕРЖКА перед разблокировкой
         yield return new WaitForSecondsRealtime(closeDelay);
 
-        _isClosing = false; // РАЗБЛОКИРУЕМ
+        _isClosing = false;
+        if (debugLogs) Debug.Log("[Dialogue] Р”РёР°Р»РѕРі РїРѕР»РЅРѕСЃС‚СЊСЋ Р·Р°РєСЂС‹С‚");
     }
 
     private void UpdateSpeakerVisuals(bool isNpc)
     {
         if (_currentNPC != null) _currentNPC.SetCameraFocus(isNpc);
         if (npcPortraitImage != null) npcPortraitImage.sprite = isNpc ? _currentChain.npcPortrait : _currentChain.playerPortrait;
-        if (npcNameText != null && _currentNPC != null) npcNameText.text = isNpc ? _currentChain.npcName : "Я";
+        if (npcNameText != null && _currentNPC != null) npcNameText.text = isNpc ? _currentChain.npcName : playerName;
     }
 }

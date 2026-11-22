@@ -17,6 +17,9 @@ public class NPCDialogue : MonoBehaviour
     public float smoothTime = 0.5f;
     public Vector3 cameraOffset = new Vector3(0, 0, -10);
 
+    [Header("Отладка")]
+    [SerializeField] private bool debugLogs = true;
+
     private Player _player;
     private bool _playerInRange;
     private bool _isInDialogue;
@@ -49,11 +52,9 @@ public class NPCDialogue : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.E))
             {
-                // ПРОВЕРКА 1: Не закрывается ли диалог
                 if (DialogueManager.Instance != null && DialogueManager.Instance.IsClosing())
                     return;
 
-                // ПРОВЕРКА 2: Есть ли что сказать?
                 if (CanInteract())
                 {
                     StartDialogue();
@@ -62,20 +63,20 @@ public class NPCDialogue : MonoBehaviour
         }
     }
 
-    // НОВЫЙ МЕТОД: Проверяет, можно ли взаимодействовать с NPC
     private bool CanInteract()
     {
         if (dialogueChain == null) return false;
 
-        // Если диалоги еще не закончились — можно говорить
         if (!_hasCompletedAllDialogues) return true;
 
-        // Если все диалоги пройдены, проверяем наличие финального диалога
         return dialogueChain.finalConversation != null && dialogueChain.finalConversation.Length > 0;
     }
 
     public void StartDialogue()
     {
+        if (debugLogs)
+            Debug.Log($"[NPCDialogue] StartDialogue на '{name}', chain: {(dialogueChain != null ? dialogueChain.name : "null")}");
+
         if (dialogueChain == null) return;
 
         _isInDialogue = true;
